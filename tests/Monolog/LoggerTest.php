@@ -57,6 +57,31 @@ class LoggerTest extends MonologTestCase
     }
 
     /**
+     * @covers Logger::toMonologLevel
+     */
+    #[DataProvider('undefinedLevelProvider')]
+    public function testToMonologLevelListsAllLevelNamesAndValuesForUndefinedLevel(string|int $level, string $levelInMessage)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Level '.$levelInMessage.' is not defined, use one of: '
+            .'DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY, '
+            .'100, 200, 250, 300, 400, 500, 550, 600'
+        );
+
+        Logger::toMonologLevel($level);
+    }
+
+    public static function undefinedLevelProvider(): array
+    {
+        return [
+            'unknown name' => ['foo', '"foo"'],
+            'unknown numeric string' => ['42', '"42"'],
+            'unknown integer' => [42, '"42"'],
+        ];
+    }
+
+    /**
      * @covers Monolog\Logger::addRecord
      * @covers Monolog\Logger::log
      */

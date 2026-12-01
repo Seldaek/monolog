@@ -30,4 +30,17 @@ class HtmlFormatterTest extends \Monolog\Test\MonologTestCase
         $this->assertStringContainsString("caf\u{FFFD}:</th>", $output);
         $this->assertStringContainsString("<pre>caf\u{FFFD}.csv</pre>", $output);
     }
+
+    public function testFormatsNonFiniteFloatsLikeTheOtherFormatters()
+    {
+        $formatter = new HtmlFormatter('Y-m-d');
+
+        $output = $formatter->format($this->getRecord(
+            context: ['ratio' => NAN],
+            extra: ['limit' => -INF],
+        ));
+
+        $this->assertStringContainsString('<pre>NaN</pre>', $output);
+        $this->assertStringContainsString('<pre>-INF</pre>', $output);
+    }
 }

@@ -132,6 +132,11 @@ class HtmlFormatter extends NormalizerFormatter
     protected function convertToString($data): string
     {
         if (null === $data || \is_scalar($data)) {
+            // Write NAN the way NormalizerFormatter does (casting NAN to string warns on PHP 8.6)
+            if (\is_float($data) && is_nan($data)) {
+                return 'NaN';
+            }
+
             return (string) $data;
         }
 

@@ -46,7 +46,7 @@ class PDOHandler extends AbstractProcessingHandler
 
         $this->statement->execute(array(
             'channel' => $record->channel,
-            'level' => $record->level,
+            'level' => $record->level->value,
             'message' => $record->formatted,
             'time' => $record->datetime->format('U'),
         ));

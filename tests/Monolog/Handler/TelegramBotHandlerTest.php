@@ -150,4 +150,26 @@ class TelegramBotHandlerTest extends \Monolog\Test\MonologTestCase
             implode('', array_map(static fn (string $chunk): string => str_replace(['<code>', '</code>'], '', $chunk), $result))
         );
     }
+
+    public function testSplittingMessageDoesNotCutMultibyteCharacters(): void
+    {
+        $handler = new TelegramBotHandler('testKey', 'testChannel', Level::Debug, true, null, false, true, true);
+        $reflection = new \ReflectionClass($handler);
+        $invoke = $reflection->getMethod('handleMessageLength');
+        $maxMessageLength = $reflection->getConstant('MAX_MESSAGE_LENGTH');
+
+        $message = 'a' . str_repeat('é', $maxMessageLength);
+
+        /** @var string[] $result */
+        $result = $invoke->invoke($handler, $message);
+
+        $this->assertGreaterThan(1, \count($result));
+
+        foreach ($result as $key => $chunk) {
+            $this->assertLessThanOrEqual($maxMessageLength, \strlen($chunk));
+            $this->assertTrue(mb_check_encoding($chunk, 'UTF-8'), "chunk $key should be valid UTF-8");
+        }
+
+        $this->assertSame($message, implode('', $result));
+    }
 }

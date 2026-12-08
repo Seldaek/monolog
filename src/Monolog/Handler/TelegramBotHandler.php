@@ -351,7 +351,15 @@ class TelegramBotHandler extends AbstractProcessingHandler
             return $this->splitHtmlMessage($message, self::MAX_MESSAGE_LENGTH);
         }
 
-        return str_split($message, self::MAX_MESSAGE_LENGTH);
+        $chunks = [];
+        while ($message !== '') {
+            // cut at a character boundary so no chunk ends in the middle of a multibyte character
+            $chunk = Utils::substr($message, 0, self::MAX_MESSAGE_LENGTH);
+            $chunks[] = $chunk;
+            $message = substr($message, \strlen($chunk));
+        }
+
+        return $chunks;
     }
 
     /**

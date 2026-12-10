@@ -262,8 +262,7 @@ class NormalizerFormatter implements FormatterInterface
                 /** @var null|scalar|array<mixed[]|scalar|null> $value */
                 $value = $data->jsonSerialize();
             } elseif (\get_class($data) === '__PHP_Incomplete_Class') {
-                $accessor = new \ArrayObject($data);
-                $value = (string) $accessor['__PHP_Incomplete_Class_Name'];
+                $value = (string) get_object_vars($data)['__PHP_Incomplete_Class_Name'];
             } elseif (method_exists($data, '__toString')) {
                 try {
                     /** @var string $value */

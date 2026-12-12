@@ -57,6 +57,23 @@ class LoggerTest extends MonologTestCase
     }
 
     /**
+     * @covers Logger::toMonologLevel
+     */
+    public function testToMonologLevelErrorMessageListsNamesAndValues()
+    {
+        $expected = 'is not defined, use one of: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY, 100, 200, 250, 300, 400, 500, 550, 600';
+
+        foreach (['invalid', '999', 999] as $level) {
+            try {
+                Logger::toMonologLevel($level);
+                $this->fail('Expected an InvalidArgumentException for level ' . var_export($level, true));
+            } catch (\Psr\Log\InvalidArgumentException $e) {
+                $this->assertStringContainsString($expected, $e->getMessage());
+            }
+        }
+    }
+
+    /**
      * @covers Monolog\Logger::addRecord
      * @covers Monolog\Logger::log
      */

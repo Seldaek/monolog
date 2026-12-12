@@ -433,6 +433,24 @@ class JsonFormatterTest extends MonologTestCase
         );
     }
 
+    public function testFormatEnumsWithoutBackingValue()
+    {
+        $formatter = new JsonFormatter();
+
+        $record = $formatter->format($this->getRecord(
+            Level::Debug,
+            'Testing',
+            channel: 'test',
+            datetime: new \DateTimeImmutable('2022-02-22 00:00:00'),
+            context: ['unit' => TestJsonUnitEnum::Foo, 'backed' => TestJsonBackedEnum::Bar],
+        ));
+
+        $this->assertSame(
+            '{"message":"Testing","context":{"unit":"Foo","backed":"bar"},"level":100,"level_name":"DEBUG","channel":"test","datetime":"2022-02-22T00:00:00+00:00","extra":{}}'."\n",
+            $record
+        );
+    }
+
     public function testNormalizeHandleExceptionInToString(): void
     {
         $formatter = new JsonFormatter();
@@ -489,4 +507,14 @@ class TestJsonNormWithFailingToString
     {
         throw new Exception('Whatever');
     }
+}
+
+enum TestJsonUnitEnum
+{
+    case Foo;
+}
+
+enum TestJsonBackedEnum: string
+{
+    case Bar = 'bar';
 }

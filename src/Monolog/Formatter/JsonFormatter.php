@@ -206,6 +206,11 @@ class JsonFormatter extends NormalizerFormatter
                 return $data;
             }
 
+            // json_encode() fails on enums without a backing value, use the case name like PsrLogMessageProcessor
+            if ($data instanceof \UnitEnum && !$data instanceof \BackedEnum) {
+                return $data->name;
+            }
+
             if ($data instanceof Stringable) {
                 try {
                     return $data->__toString();

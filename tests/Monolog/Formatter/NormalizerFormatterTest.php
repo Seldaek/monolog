@@ -260,6 +260,22 @@ class NormalizerFormatterTest extends \Monolog\Test\MonologTestCase
         $this->assertEquals('[null]', $res);
     }
 
+    public function testFormatEnumsWithoutBackingValue()
+    {
+        $formatter = new NormalizerFormatter('Y-m-d');
+        $formatted = $formatter->format($this->getRecord(
+            Level::Warning,
+            'foo',
+            channel: 'meh',
+            context: ['unit' => TestUnitEnumNorm::Foo, 'backed' => TestBackedEnumNorm::Bar],
+        ));
+
+        $this->assertSame([
+            'unit' => [TestUnitEnumNorm::class => 'Foo'],
+            'backed' => [TestBackedEnumNorm::class => 'bar'],
+        ], $formatted['context']);
+    }
+
     public function testNormalizeHandleLargeArraysWithExactly1000Items()
     {
         $formatter = new NormalizerFormatter();
@@ -744,6 +760,16 @@ class NormalizerFormatterTest extends \Monolog\Test\MonologTestCase
     {
         throw new \RuntimeException('Thrown');
     }
+}
+
+enum TestUnitEnumNorm
+{
+    case Foo;
+}
+
+enum TestBackedEnumNorm: string
+{
+    case Bar = 'bar';
 }
 
 class TestFooNorm

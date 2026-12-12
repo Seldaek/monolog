@@ -261,6 +261,9 @@ class NormalizerFormatter implements FormatterInterface
             if ($data instanceof \JsonSerializable) {
                 /** @var null|scalar|array<mixed[]|scalar|null> $value */
                 $value = $data->jsonSerialize();
+            } elseif ($data instanceof \UnitEnum && !$data instanceof \BackedEnum) {
+                // json_encode() fails on enums without a backing value, use the case name like PsrLogMessageProcessor
+                $value = $data->name;
             } elseif (\get_class($data) === '__PHP_Incomplete_Class') {
                 $accessor = new \ArrayObject($data);
                 $value = (string) $accessor['__PHP_Incomplete_Class_Name'];

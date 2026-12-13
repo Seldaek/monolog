@@ -12,6 +12,7 @@
 namespace Monolog\Handler;
 
 use Monolog\Handler\SyslogUdp\UdpSocket;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @requires extension sockets
@@ -78,6 +79,34 @@ class UdpSocketTest extends \Monolog\Test\MonologTestCase
             ->with("HEADER" . $truncatedString);
 
         $socket->write(str_repeat("derp", 20000), "HEADER");
+    }
+
+    #[DataProvider('provideAddresses')]
+    public function testSendsToAddress(int $domain, string $ip)
+    {
+        $server = @socket_create($domain, SOCK_DGRAM, SOL_UDP);
+        if (false === $server || !@socket_bind($server, $ip)) {
+            $this->markTestSkipped($ip.' is not available');
+        }
+        socket_set_option($server, SOL_SOCKET, SO_RCVTIMEO, ['sec' => 1, 'usec' => 0]);
+        socket_getsockname($server, $address, $port);
+
+        $socket = new UdpSocket($ip, $port);
+        $socket->write('foo', 'HEADER: ');
+        $socket->close();
+
+        $this->assertSame(11, socket_recv($server, $data, 100, 0));
+        $this->assertSame('HEADER: foo', $data);
+
+        socket_close($server);
+    }
+
+    public static function provideAddresses(): array
+    {
+        return [
+            'IPv4' => [AF_INET, '127.0.0.1'],
+            'IPv6' => [AF_INET6, '::1'],
+        ];
     }
 
     public function testDoubleCloseDoesNotError()

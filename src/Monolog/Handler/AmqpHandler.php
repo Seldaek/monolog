@@ -19,6 +19,7 @@ use PhpAmqpLib\Message\AMQPMessage;
 use PhpAmqpLib\Channel\AMQPChannel;
 use AMQPExchange;
 use Monolog\LogRecord;
+use Monolog\Utils;
 
 class AmqpHandler extends AbstractProcessingHandler
 {
@@ -78,7 +79,7 @@ class AmqpHandler extends AbstractProcessingHandler
         $routingKey = $this->getRoutingKey($record);
 
         if($data instanceof GelfMessage) {
-            $data = json_encode($data->toArray());
+            $data = Utils::jsonEncode($data->toArray());
         }
 
         if ($this->exchange instanceof AMQPExchange) {
@@ -124,7 +125,7 @@ class AmqpHandler extends AbstractProcessingHandler
             $data = $this->getFormatter()->format($record);
 
             if($data instanceof GelfMessage) {
-                $data = json_encode($data->toArray());
+                $data = Utils::jsonEncode($data->toArray());
             }
 
             $this->exchange->batch_basic_publish(

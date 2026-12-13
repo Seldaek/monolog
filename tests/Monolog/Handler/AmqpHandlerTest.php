@@ -11,6 +11,7 @@
 
 namespace Monolog\Handler;
 
+use Monolog\Formatter\GelfMessageFormatter;
 use Monolog\Level;
 use PhpAmqpLib\Message\AMQPMessage;
 
@@ -138,5 +139,45 @@ class AmqpHandlerTest extends \Monolog\Test\MonologTestCase
         unset($messages[0][0]['datetime']);
 
         $this->assertEquals($expected, $messages[0]);
+    }
+
+    public function testGelfMessageWithInvalidUtf8()
+    {
+        if (!class_exists('PhpAmqpLib\Channel\AMQPChannel')) {
+            $this->markTestSkipped('php-amqplib not installed');
+        }
+        if (!class_exists('Gelf\Message')) {
+            $this->markTestSkipped('graylog2/gelf-php not installed');
+        }
+
+        $methodsToMock = ['basic_publish', 'batch_basic_publish', 'publish_batch'];
+        if (method_exists('PhpAmqpLib\Channel\AMQPChannel', '__destruct')) {
+            $methodsToMock[] = '__destruct';
+        }
+
+        $channel = $this->getMockBuilder('PhpAmqpLib\Channel\AMQPChannel')
+            ->onlyMethods($methodsToMock)
+            ->disableOriginalConstructor()
+            ->getMock();
+
+        $bodies = [];
+        $publish = function (AMQPMessage $msg) use (&$bodies) {
+            $bodies[] = json_decode($msg->getBody(), true);
+        };
+        $channel->expects($this->once())->method('basic_publish')->willReturnCallback($publish);
+        $channel->expects($this->once())->method('batch_basic_publish')->willReturnCallback($publish);
+
+        $handler = new AmqpHandler($channel, 'log');
+        $handler->setFormatter(new GelfMessageFormatter('localhost'));
+
+        $record = $this->getRecord(Level::Warning, "caf\xe9", ['file' => "caf\xe9.txt"]);
+        $handler->handle($record);
+        $handler->handleBatch([$record]);
+
+        $this->assertCount(2, $bodies);
+        foreach ($bodies as $body) {
+            $this->assertSame("caf\u{fffd}", $body['short_message']);
+            $this->assertSame("caf\u{fffd}.txt", $body['_ctxt_file']);
+        }
     }
 }

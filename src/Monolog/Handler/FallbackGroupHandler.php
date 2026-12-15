@@ -33,6 +33,10 @@ class FallbackGroupHandler extends GroupHandler
         }
         foreach ($this->handlers as $handler) {
             try {
+                if (!$handler->isHandling($record)) {
+                    continue;
+                }
+
                 $handler->handle(clone $record);
                 break;
             } catch (Throwable $e) {
@@ -58,8 +62,16 @@ class FallbackGroupHandler extends GroupHandler
 
         foreach ($this->handlers as $handler) {
             try {
-                $handler->handleBatch(array_map(fn ($record) => clone $record, $records));
-                break;
+                $batch = array_filter($records, $handler->isHandling(...));
+                if ([] === $batch) {
+                    continue;
+                }
+
+                $handler->handleBatch(array_map(fn ($record) => clone $record, array_values($batch)));
+                $records = array_diff_key($records, $batch);
+                if ([] === $records) {
+                    break;
+                }
             } catch (Throwable $e) {
                 // What throwable?
             }

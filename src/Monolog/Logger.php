@@ -496,7 +496,7 @@ class Logger implements LoggerInterface, ResettableInterface
             if (is_numeric($level)) {
                 $levelEnum = Level::tryFrom((int) $level);
                 if ($levelEnum === null) {
-                    throw new InvalidArgumentException('Level "'.$level.'" is not defined, use one of: '.implode(', ', Level::NAMES + Level::VALUES));
+                    throw new InvalidArgumentException('Level "'.$level.'" is not defined, use one of: '.implode(', ', [...Level::NAMES, ...Level::VALUES]));
                 }
 
                 return $levelEnum;
@@ -515,13 +515,13 @@ class Logger implements LoggerInterface, ResettableInterface
                 'Critical' => Level::Critical,
                 'Alert' => Level::Alert,
                 'Emergency' => Level::Emergency,
-                default => throw new InvalidArgumentException('Level "'.$level.'" is not defined, use one of: '.implode(', ', Level::NAMES + Level::VALUES)),
+                default => throw new InvalidArgumentException('Level "'.$level.'" is not defined, use one of: '.implode(', ', [...Level::NAMES, ...Level::VALUES])),
             };
         }
 
         $levelEnum = Level::tryFrom($level);
         if ($levelEnum === null) {
-            throw new InvalidArgumentException('Level "'.var_export($level, true).'" is not defined, use one of: '.implode(', ', Level::NAMES + Level::VALUES));
+            throw new InvalidArgumentException('Level "'.var_export($level, true).'" is not defined, use one of: '.implode(', ', [...Level::NAMES, ...Level::VALUES]));
         }
 
         return $levelEnum;

@@ -57,7 +57,8 @@ class UdpSocket
             return $this->socket;
         }
 
-        $domain = AF_INET;
+        // Only an IPv6 address contains a colon, hostnames and IPv4 addresses do not.
+        $domain = str_contains($this->ip, ':') ? AF_INET6 : AF_INET;
         $protocol = SOL_UDP;
         // Check if we are using unix sockets.
         if ($this->port === 0) {

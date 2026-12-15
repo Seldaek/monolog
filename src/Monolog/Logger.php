@@ -365,9 +365,9 @@ class Logger implements LoggerInterface, ResettableInterface
             $recordInitialized = \count($this->processors) === 0;
 
             $record = new LogRecord(
-                datetime: $datetime ?? $this->createDateTime(),
+                datetime: $datetime ?? (null === $this->clock ? new JsonSerializableDateTimeImmutable($this->microsecondTimestamps, $this->timezone) : $this->createDateTime()),
                 channel: $this->name,
-                level: self::toMonologLevel($level),
+                level: $level instanceof Level ? $level : self::toMonologLevel($level),
                 message: $message,
                 context: $context,
                 extra: [],

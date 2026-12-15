@@ -376,4 +376,15 @@ class SlackRecordTest extends \Monolog\Test\MonologTestCase
             break;
         }
     }
+
+    public function testExcludeFieldsIgnoresPathsThroughNonArrayValues()
+    {
+        $record = $this->getRecord(Level::Warning, 'test', context: ['info' => 'monolog']);
+
+        $slackRecord = new SlackRecord(null, null, true, null, false, true, ['datetime.foo', 'message.0', 'context.info.0']);
+        $data = $slackRecord->getSlackData($record);
+
+        $this->assertSame('test', $data['attachments'][0]['fallback']);
+        $this->assertContains(['title' => 'Info', 'value' => 'monolog', 'short' => false], $data['attachments'][0]['fields']);
+    }
 }

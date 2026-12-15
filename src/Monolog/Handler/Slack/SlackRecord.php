@@ -365,7 +365,7 @@ class SlackRecord
             $node = &$recordData;
             $lastKey = end($keys);
             foreach ($keys as $key) {
-                if (!isset($node[$key])) {
+                if (!\is_array($node) || !isset($node[$key])) {
                     break;
                 }
                 if ($lastKey === $key) {

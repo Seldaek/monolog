@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="7.9.0@6b439ac5947fccc105ec83faf60568d15e24d2a9">
+<files psalm-version="7.40.0@22922b181c24ab542bdd1b8c035d69c9056b0e28">
   <file src="src/Monolog/DateTimeImmutable.php">
     <TypeDoesNotContainType>
       <code><![CDATA[false]]></code>
@@ -30,8 +30,8 @@
       <code><![CDATA[$formatted[]]]></code>
     </MixedAssignment>
     <MixedOperand>
-      <code><![CDATA[$record->extra['file']]]></code>
-      <code><![CDATA[$record->extra['line']]]></code>
+      <code><![CDATA[$extra['file']]]></code>
+      <code><![CDATA[$extra['line']]]></code>
     </MixedOperand>
   </file>
   <file src="src/Monolog/Formatter/ElasticaFormatter.php">
@@ -235,7 +235,6 @@
     <MixedAssignment>
       <code><![CDATA[$file]]></code>
       <code><![CDATA[$line]]></code>
-      <code><![CDATA[$message]]></code>
     </MixedAssignment>
   </file>
   <file src="src/Monolog/Handler/AbstractSyslogHandler.php">
@@ -256,11 +255,6 @@
       <code><![CDATA[$data]]></code>
       <code><![CDATA[$data]]></code>
     </MixedAssignment>
-    <PossiblyFalseArgument>
-      <code><![CDATA[$data]]></code>
-      <code><![CDATA[$data]]></code>
-      <code><![CDATA[$data]]></code>
-    </PossiblyFalseArgument>
     <PropertyNotSetInConstructor>
       <code><![CDATA[$exchangeName]]></code>
     </PropertyNotSetInConstructor>
@@ -288,6 +282,9 @@
       <code><![CDATA[$labels[$string]]]></code>
       <code><![CDATA[$value]]></code>
     </MixedAssignment>
+    <MixedOperand>
+      <code><![CDATA[$color]]></code>
+    </MixedOperand>
     <TaintedTextWithQuotes>
       <code><![CDATA[echo $str;]]></code>
       <code><![CDATA[echo $str;]]></code>
@@ -438,6 +435,8 @@
       <code><![CDATA[static::STRUCTURE_URI]]></code>
     </MixedArgument>
     <TaintedHeader>
+      <code><![CDATA[header(sprintf('%s: %s', $header, $content))]]></code>
+      <code><![CDATA[header(sprintf('%s: %s', $header, $content))]]></code>
       <code><![CDATA[header(sprintf('%s: %s', $header, $content))]]></code>
     </TaintedHeader>
   </file>
@@ -732,9 +731,6 @@
       <code><![CDATA[Predis<Predis>|Redis]]></code>
       <code><![CDATA[Predis<Predis>|Redis]]></code>
     </TooManyTemplateParams>
-    <UnusedVariable>
-      <code><![CDATA[$capSize]]></code>
-    </UnusedVariable>
   </file>
   <file src="src/Monolog/Handler/RedisPubSubHandler.php">
     <ArgumentTypeCoercion>
@@ -791,6 +787,9 @@
     </PossiblyFalseArgument>
   </file>
   <file src="src/Monolog/Handler/Slack/SlackRecord.php">
+    <MissingExtensionRequirement>
+      <code><![CDATA[filter_var]]></code>
+    </MissingExtensionRequirement>
     <MixedArgument>
       <code><![CDATA[$recordData[$key]]]></code>
       <code><![CDATA[$recordData[$key]]]></code>
@@ -824,9 +823,6 @@
       <code><![CDATA[$userIcon]]></code>
       <code><![CDATA[$username]]></code>
     </PropertyNotSetInConstructor>
-    <UndefinedMethod>
-      <code><![CDATA[$node]]></code>
-    </UndefinedMethod>
     <UninitializedProperty>
       <code><![CDATA[$this->includeContextAndExtra]]></code>
     </UninitializedProperty>
@@ -899,9 +895,6 @@
     <TypeDoesNotContainType>
       <code><![CDATA[$this->errorMessage !== null]]></code>
     </TypeDoesNotContainType>
-    <UnusedVariable>
-      <code><![CDATA[$error]]></code>
-    </UnusedVariable>
   </file>
   <file src="src/Monolog/Handler/SymfonyMailerHandler.php">
     <ArgumentTypeCoercion>
@@ -1010,6 +1003,8 @@
     </MixedAssignment>
     <MixedReturnStatement>
       <code><![CDATA[$copy]]></code>
+      <code><![CDATA[$copy]]></code>
+      <code><![CDATA[$this->{$offset}]]></code>
       <code><![CDATA[$this->{$offset}]]></code>
     </MixedReturnStatement>
     <PossiblyNullOperand>
@@ -1028,9 +1023,6 @@
       <code><![CDATA[Logger]]></code>
       <code><![CDATA[Logger]]></code>
     </ImmutableDependency>
-    <InaccessibleProperty>
-      <code><![CDATA[$interval->f]]></code>
-    </InaccessibleProperty>
     <InvalidArrayOffset>
       <code><![CDATA[self::RFC_5424_LEVELS[$level]]]></code>
       <code><![CDATA[self::RFC_5424_LEVELS[$level]]]></code>
@@ -1038,30 +1030,18 @@
     <InvalidTemplateParam>
       <code><![CDATA[WeakMap<Fiber<mixed, mixed, mixed, mixed>, int>]]></code>
     </InvalidTemplateParam>
-    <MixedArgument>
-      <code><![CDATA[$now->getMicrosecond()]]></code>
-    </MixedArgument>
-    <MixedReturnStatement>
-      <code><![CDATA[$datetime->setMicrosecond($now->getMicrosecond())]]></code>
-    </MixedReturnStatement>
+    <MixedAssignment>
+      <code><![CDATA[$this->$property]]></code>
+    </MixedAssignment>
     <PossiblyNullOperand>
       <code><![CDATA[$this->fiberLogDepth[$fiber]]]></code>
     </PossiblyNullOperand>
-    <PropertyTypeCoercion>
-      <code><![CDATA[new \WeakMap()]]></code>
-      <code><![CDATA[new \WeakMap()]]></code>
-    </PropertyTypeCoercion>
     <RedundantCondition>
       <code><![CDATA[!\is_string($level) && !\is_int($level)]]></code>
     </RedundantCondition>
     <TooManyTemplateParams>
       <code><![CDATA[WeakMap<Fiber<mixed, mixed, mixed, mixed>, int>]]></code>
     </TooManyTemplateParams>
-  </file>
-  <file src="src/Monolog/Processor/ClosureContextProcessor.php">
-    <MixedAssignment>
-      <code><![CDATA[$context]]></code>
-    </MixedAssignment>
   </file>
   <file src="src/Monolog/Processor/GitProcessor.php">
     <ForbiddenCode>
@@ -1080,10 +1060,6 @@
     <MixedPropertyTypeCoercion>
       <code><![CDATA[array_merge(static::SKIP_CLASSES, $skipClassesPartials)]]></code>
     </MixedPropertyTypeCoercion>
-    <PossiblyUndefinedArrayOffset>
-      <code><![CDATA[$trace[$i]['class']]]></code>
-      <code><![CDATA[$trace[$i]['type']]]></code>
-    </PossiblyUndefinedArrayOffset>
   </file>
   <file src="src/Monolog/Processor/LoadAverageProcessor.php">
     <NoValue>
@@ -1136,9 +1112,6 @@
       <code><![CDATA[$context]]></code>
       <code><![CDATA[$value]]></code>
     </MixedAssignment>
-    <UnusedFunctionCall>
-      <code><![CDATA[pcntl_sigprocmask]]></code>
-    </UnusedFunctionCall>
   </file>
   <file src="src/Monolog/Test/MonologTestCase.php">
     <MissingClosureParamType>
@@ -1157,14 +1130,14 @@
     </PossiblyUnusedMethod>
   </file>
   <file src="src/Monolog/Utils.php">
+    <DeprecatedFunction>
+      <code><![CDATA[utf8_encode($m[0])]]></code>
+    </DeprecatedFunction>
     <FalsableReturnStatement>
       <code><![CDATA[\function_exists('mb_convert_encoding')
                         ? mb_convert_encoding($m[0], 'UTF-8', 'ISO-8859-1')
                         : (\function_exists('utf8_encode') ? utf8_encode($m[0]) : '')]]></code>
     </FalsableReturnStatement>
-    <InvalidArgument>
-      <code><![CDATA[['Monolog\Utils', 'detectAndCleanUtf8']]]></code>
-    </InvalidArgument>
     <InvalidFalsableReturnType>
       <code><![CDATA[string]]></code>
     </InvalidFalsableReturnType>

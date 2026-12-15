@@ -149,6 +149,9 @@ class AmqpHandlerTest extends \Monolog\Test\MonologTestCase
         if (!class_exists('Gelf\Message')) {
             $this->markTestSkipped('graylog2/gelf-php not installed');
         }
+        if (!method_exists('PhpAmqpLib\Message\AMQPMessage', 'getBody')) {
+            $this->markTestSkipped('php-amqplib too old, AMQPMessage::getBody() is missing');
+        }
 
         $methodsToMock = ['basic_publish', 'batch_basic_publish', 'publish_batch'];
         if (method_exists('PhpAmqpLib\Channel\AMQPChannel', '__destruct')) {

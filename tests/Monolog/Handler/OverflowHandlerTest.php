@@ -12,6 +12,7 @@
 namespace Monolog\Handler;
 
 use Monolog\Level;
+use Monolog\Logger;
 
 /**
  * @author Kris Buist <krisbuist@gmail.com>
@@ -19,6 +20,24 @@ use Monolog\Level;
  */
 class OverflowHandlerTest extends \Monolog\Test\MonologTestCase
 {
+    public function testResetStartsEachJobWithAnEmptyBufferAndTheOriginalThreshold(): void
+    {
+        $nested = new TestHandler();
+        $logger = new Logger('worker', [new OverflowHandler($nested, [Level::Warning->value => 1])]);
+
+        $logger->warning('First job');
+        $logger->reset();
+        $logger->warning('Second job, first warning');
+        $this->assertFalse($nested->hasWarningRecords());
+
+        $logger->warning('Second job, second warning');
+        $this->assertSame(['Second job, first warning', 'Second job, second warning'], array_column($nested->getRecords(), 'message'));
+
+        $logger->reset();
+        $logger->warning('Third job');
+        $this->assertFalse($nested->hasWarningRecords());
+    }
+
     public function testNotPassingRecordsBeneathLogLevel()
     {
         $testHandler = new TestHandler();

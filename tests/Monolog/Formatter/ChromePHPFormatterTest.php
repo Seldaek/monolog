@@ -63,8 +63,10 @@ class ChromePHPFormatterTest extends MonologTestCase
             extra: ['ip' => '127.0.0.1', 'file' => 'test', 'line' => 14],
         );
 
+        $originalExtra = $record->extra;
         $message = $formatter->format($record);
 
+        $this->assertSame($originalExtra, $record->extra);
         $this->assertEquals(
             [
                 'meh',

@@ -46,18 +46,19 @@ class ChromePHPFormatter implements FormatterInterface
     public function format(LogRecord $record)
     {
         // Retrieve the line and file if set and remove them from the formatted extra
+        $extra = $record->extra;
         $backtrace = 'unknown';
-        if (isset($record->extra['file'], $record->extra['line'])) {
-            $backtrace = $record->extra['file'].' : '.$record->extra['line'];
-            unset($record->extra['file'], $record->extra['line']);
+        if (isset($extra['file'], $extra['line'])) {
+            $backtrace = $extra['file'].' : '.$extra['line'];
+            unset($extra['file'], $extra['line']);
         }
 
         $message = ['message' => $record->message];
         if (\count($record->context) > 0) {
             $message['context'] = $record->context;
         }
-        if (\count($record->extra) > 0) {
-            $message['extra'] = $record->extra;
+        if (\count($extra) > 0) {
+            $message['extra'] = $extra;
         }
         if (\count($message) === 1) {
             $message = reset($message);

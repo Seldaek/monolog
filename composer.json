@@ -20,7 +20,7 @@
         "ext-json": "*",
         "aws/aws-sdk-php": "^3.0",
         "doctrine/couchdb": "~1.0@dev",
-        "elasticsearch/elasticsearch": "^7 || ^8",
+        "elasticsearch/elasticsearch": "^7 || ^8 || ^9",
         "graylog2/gelf-php": "^1.4.2 || ^2.0",
         "guzzlehttp/guzzle": "^7.4.5",
         "guzzlehttp/psr7": "^2.2",
@@ -34,7 +34,7 @@
         "predis/predis": "^1.1 || ^2 || ^3",
         "psr/clock": "^1.0",
         "rollbar/rollbar": "^4.0",
-        "ruflin/elastica": "^7 || ^8",
+        "ruflin/elastica": "^7 || ^8 || ^9",
         "symfony/mailer": "^5.4 || ^6",
         "symfony/mime": "^5.4 || ^6"
     },

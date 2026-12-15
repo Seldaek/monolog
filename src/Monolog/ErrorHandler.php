@@ -272,29 +272,40 @@ class ErrorHandler
     {
         $this->reservedMemory = '';
 
-        if (\is_array($this->lastFatalData)) {
-            $lastError = $this->lastFatalData;
-        } else {
-            $lastError = error_get_last();
+        $errors = [];
+
+        // An E_USER_ERROR which got handled does not stop the script, so it can be followed by another fatal error.
+        // That one is logged first, as the user error may use up the reserved memory (e.g. after an OOM).
+        $lastError = error_get_last();
+        if (
+            \is_array($lastError)
+            && \in_array($lastError['type'], self::FATAL_ERRORS, true)
+            && array_diff_key($lastError, ['trace' => true]) !== array_diff_key($this->lastFatalData ?? [], ['trace' => true])
+        ) {
+            $errors[] = $lastError;
         }
-        if (\is_array($lastError) && \in_array($lastError['type'], self::FATAL_ERRORS, true)) {
+        if (null !== $this->lastFatalData) {
+            $errors[] = $this->lastFatalData;
+        }
+
+        foreach ($errors as $error) {
             // PHP 8.5+ reports a trace for fatal errors which never reach the error handler (OOM, timeouts)
-            $trace = $lastError['trace'] ?? null;
-            $context = ['code' => $lastError['type'], 'message' => $lastError['message'], 'file' => $lastError['file'], 'line' => $lastError['line'], 'trace' => $trace];
+            $trace = $error['trace'] ?? null;
+            $context = ['code' => $error['type'], 'message' => $error['message'], 'file' => $error['file'], 'line' => $error['line'], 'trace' => $trace];
             if (\is_array($trace)) {
                 /** @var list<array<string, mixed>> $trace */
-                $context['exception'] = self::createErrorException($lastError['type'], $lastError['message'], $lastError['file'], $lastError['line'], $trace);
+                $context['exception'] = self::createErrorException($error['type'], $error['message'], $error['file'], $error['line'], $trace);
             }
             $this->logger->log(
                 $this->fatalLevel,
-                'Fatal Error ('.self::codeToString($lastError['type']).'): '.$lastError['message'],
+                'Fatal Error ('.self::codeToString($error['type']).'): '.$error['message'],
                 $context
             );
+        }
 
-            if ($this->logger instanceof Logger) {
-                foreach ($this->logger->getHandlers() as $handler) {
-                    $handler->close();
-                }
+        if ([] !== $errors && $this->logger instanceof Logger) {
+            foreach ($this->logger->getHandlers() as $handler) {
+                $handler->close();
             }
         }
     }

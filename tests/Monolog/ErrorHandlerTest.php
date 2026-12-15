@@ -226,6 +226,51 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('eat()', $output);
     }
 
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('provideFatalErrors')]
+    public function testFatalHandlerLogsEachFatalErrorOnce(string $previousHandler, string $code, array $expected)
+    {
+        $template = <<<'PHP'
+            <?php
+            require '%s';
+            error_reporting(E_ALL & ~E_DEPRECATED);
+            %s
+
+            $handler = new Monolog\Handler\StreamHandler('php://stdout');
+            $handler->setFormatter(new Monolog\Formatter\LineFormatter("%%message%%\n"));
+            Monolog\ErrorHandler::register(new Monolog\Logger('test', [$handler]));
+
+            %s
+            PHP;
+
+        $script = sys_get_temp_dir().'/monolog-fatal-'.getmypid().'.php';
+        file_put_contents($script, sprintf($template, __DIR__.'/../../vendor/autoload.php', $previousHandler, $code));
+
+        try {
+            $output = (string) shell_exec(escapeshellarg(PHP_BINARY).' -d display_errors=0 -d log_errors=0 '.escapeshellarg($script).' 2>&1');
+        } finally {
+            unlink($script);
+        }
+
+        $this->assertSame($expected, explode("\n", trim($output)));
+    }
+
+    public static function provideFatalErrors(): array
+    {
+        $handled = 'set_error_handler(fn () => true);';
+        $userError = "trigger_error('Foo', E_USER_ERROR);";
+        $fatal = "eval('interface Foo {} class Bar extends Foo {}');";
+
+        return [
+            'user error' => ['', $userError, ['Fatal Error (E_USER_ERROR): Foo']],
+            'handled user error' => [$handled, $userError, ['Fatal Error (E_USER_ERROR): Foo']],
+            'fatal error' => ['', $fatal, ['Fatal Error (E_COMPILE_ERROR): Class Bar cannot extend interface Foo']],
+            'fatal error after a handled user error' => [$handled, $userError.$fatal, ['Fatal Error (E_COMPILE_ERROR): Class Bar cannot extend interface Foo', 'Fatal Error (E_USER_ERROR): Foo']],
+        ];
+    }
+
     private static function triggerNestedError(int $code = E_USER_WARNING): void
     {
         trigger_error('Foo', $code);

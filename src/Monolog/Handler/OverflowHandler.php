@@ -14,6 +14,7 @@ namespace Monolog\Handler;
 use Monolog\Level;
 use Monolog\Formatter\FormatterInterface;
 use Monolog\LogRecord;
+use Monolog\ResettableInterface;
 
 /**
  * Handler to only pass log messages when a certain threshold of number of messages is reached.
@@ -42,6 +43,9 @@ class OverflowHandler extends AbstractHandler implements FormattableHandlerInter
     /** @var array<int, int> */
     private array $thresholdMap = [];
 
+    /** @var array<int, int> */
+    private array $initialThresholdMap;
+
     /**
      * Buffer of all messages passed to the handler before the threshold was reached
      *
@@ -62,7 +66,18 @@ class OverflowHandler extends AbstractHandler implements FormattableHandlerInter
         foreach ($thresholdMap as $thresholdLevel => $threshold) {
             $this->thresholdMap[$thresholdLevel] = $threshold;
         }
+        $this->initialThresholdMap = $this->thresholdMap;
         parent::__construct($level, $bubble);
+    }
+
+    public function reset(): void
+    {
+        $this->buffer = [];
+        $this->thresholdMap = $this->initialThresholdMap;
+
+        if ($this->handler instanceof ResettableInterface) {
+            $this->handler->reset();
+        }
     }
 
     /**

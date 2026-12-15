@@ -16,6 +16,29 @@ use Monolog\LogRecord;
 
 class FallbackGroupHandlerTest extends \Monolog\Test\MonologTestCase
 {
+    public function testFallbackHandlesRecordsBelowTheFirstHandlersLevel(): void
+    {
+        $fallback = new TestHandler();
+        $handler = new FallbackGroupHandler([new TestHandler(Level::Error), $fallback]);
+
+        $handler->handle($this->getRecord(Level::Warning));
+
+        $this->assertTrue($fallback->hasWarningRecords());
+    }
+
+    public function testBatchForwardsOnlyTheRecordsSkippedByTheFirstHandler(): void
+    {
+        $primary = new TestHandler(Level::Error);
+        $fallback = new TestHandler();
+        $handler = new FallbackGroupHandler([$primary, $fallback]);
+
+        $handler->handleBatch([$this->getRecord(Level::Error), $this->getRecord(Level::Warning)]);
+
+        $this->assertTrue($primary->hasErrorRecords());
+        $this->assertTrue($fallback->hasWarningRecords());
+        $this->assertFalse($fallback->hasErrorRecords());
+    }
+
     /**
      * @covers Monolog\Handler\FallbackGroupHandler::__construct
      * @covers Monolog\Handler\FallbackGroupHandler::handle

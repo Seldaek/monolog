@@ -142,7 +142,8 @@ jobs:
           # ES 7.0 and 7.17 support (ES <7.12 only reads JAVA_HOME, not ES_JAVA_HOME).
           export JAVA_HOME="$JAVA_HOME_11_X64"
           export ES_JAVA_HOME="$JAVA_HOME_11_X64"
-          curl -sL "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz" | tar xz
+          curl -fsSL --retry 5 --retry-all-errors -o es.tar.gz "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
+          tar xzf es.tar.gz
           ES_JAVA_OPTS="-Xms256m -Xmx512m" "elasticsearch-${ES_VERSION}/bin/elasticsearch" \
             -E discovery.type=single-node \
             -E xpack.security.enabled=false \
@@ -234,7 +235,8 @@ jobs:
           # in CgroupV2Subsystem (predates the cgroup v2 fix). Point ES at the
           # runner's patched JDK 17 instead (ES 8 reads ES_JAVA_HOME).
           export ES_JAVA_HOME="$JAVA_HOME_17_X64"
-          curl -sL "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz" | tar xz
+          curl -fsSL --retry 5 --retry-all-errors -o es.tar.gz "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
+          tar xzf es.tar.gz
           ES_JAVA_OPTS="-Xms256m -Xmx512m" "elasticsearch-${ES_VERSION}/bin/elasticsearch" \
             -E discovery.type=single-node \
             -E xpack.security.enabled=false \
@@ -315,7 +317,8 @@ jobs:
         run: |
           # Use the runner's JDK 21 like the ES 7/8 jobs (ES 9 requires 21+).
           export ES_JAVA_HOME="$JAVA_HOME_21_X64"
-          curl -sL "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz" | tar xz
+          curl -fsSL --retry 5 --retry-all-errors -o es.tar.gz "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
+          tar xzf es.tar.gz
           ES_JAVA_OPTS="-Xms256m -Xmx512m" "elasticsearch-${ES_VERSION}/bin/elasticsearch" \
             -E discovery.type=single-node \
             -E xpack.security.enabled=false \

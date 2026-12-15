@@ -644,6 +644,26 @@ class NormalizerFormatterTest extends \Monolog\Test\MonologTestCase
         ], $result['context']['object']);
     }
 
+    public function testNormalizingIncompleteObjectTriggersNoDeprecation(): void
+    {
+        $object = unserialize('O:17:"Monolog\\TestClass":0:{}');
+
+        $errors = [];
+        set_error_handler(static function (int $level, string $message) use (&$errors): bool {
+            $errors[] = $message;
+
+            return true;
+        });
+
+        try {
+            (new NormalizerFormatter())->format($this->getRecord(context: ['object' => $object]));
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $errors);
+    }
+
     public function testMaxTraceLengthDefault()
     {
         $formatter = new NormalizerFormatter();

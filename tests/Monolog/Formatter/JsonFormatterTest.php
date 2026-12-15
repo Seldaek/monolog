@@ -393,6 +393,26 @@ class JsonFormatterTest extends MonologTestCase
         self::assertSame('{"message":"test","context":{"object":{"__PHP_Incomplete_Class_Name":"Monolog\\\\TestClass"}},"level":300,"level_name":"WARNING","channel":"test","datetime":"2022-02-22T00:00:00+00:00","extra":{}}'."\n", $result);
     }
 
+    public function testNormalizingIncompleteObjectTriggersNoDeprecation(): void
+    {
+        $object = unserialize('O:17:"Monolog\\TestClass":0:{}');
+
+        $errors = [];
+        set_error_handler(static function (int $level, string $message) use (&$errors): bool {
+            $errors[] = $message;
+
+            return true;
+        });
+
+        try {
+            (new JsonFormatter())->format($this->getRecord(context: ['object' => $object]));
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $errors);
+    }
+
     public function testEmptyContextAndExtraFieldsCanBeIgnored()
     {
         $formatter = new JsonFormatter(JsonFormatter::BATCH_MODE_JSON, true, true);

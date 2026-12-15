@@ -215,7 +215,7 @@ class JsonFormatter extends NormalizerFormatter
             }
 
             if (\get_class($data) === '__PHP_Incomplete_Class') {
-                return new \ArrayObject($data);
+                return new \ArrayObject(get_object_vars($data));
             }
 
             return $data;

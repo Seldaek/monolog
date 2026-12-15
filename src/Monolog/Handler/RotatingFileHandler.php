@@ -134,6 +134,13 @@ class RotatingFileHandler extends StreamHandler
             return;
         }
 
+        // On rollover, wait for the first write so the new file counts towards maxFiles.
+        if (!file_exists($this->url)) {
+            $this->mustRotate = true;
+
+            return;
+        }
+
         $logFiles = $this->findRotatedFiles();
 
         if ($this->maxFiles >= \count($logFiles)) {

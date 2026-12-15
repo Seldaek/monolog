@@ -208,6 +208,21 @@ class RotatingFileHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertEquals('test', file_get_contents($log));
     }
 
+    public function testRotationCountsTheNewFileTowardsMaxFiles(): void
+    {
+        touch($old = __DIR__.'/Fixtures/foo-2000-01-01.rot');
+        $handler = new RotatingFileHandler(__DIR__.'/Fixtures/foo.rot', 1);
+        $handler->setFormatter($this->getIdentityFormatter());
+        (new \ReflectionProperty(RotatingFileHandler::class, 'url'))->setValue($handler, $old);
+        $handler->handle($this->getRecord(message: 'before'));
+
+        (new \ReflectionProperty(RotatingFileHandler::class, 'nextRotation'))->setValue($handler, new \DateTimeImmutable('yesterday'));
+        $handler->handle($this->getRecord(message: 'after'));
+
+        $this->assertSame('after', file_get_contents($handler->getUrl()));
+        $this->assertFileDoesNotExist($old);
+    }
+
     #[DataProvider('rotationTests')]
     public function testRotation($createFile, $dateFormat, $timeCallback)
     {

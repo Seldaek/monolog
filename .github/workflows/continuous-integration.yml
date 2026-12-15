@@ -93,7 +93,7 @@ jobs:
         if: "matrix.php-version == '8.1'"
         run: "composer exec phpunit -- --exclude-group Elasticsearch,Elastica,e2e"
 
-  tests-es-7:
+  tests-es:
     name: "CI with ES ${{ matrix.es-version }} on PHP ${{ matrix.php-version }}"
 
     needs: "tests"
@@ -115,6 +115,21 @@ jobs:
 
         es-version:
           - "7.17.0"
+          - "8.2.0"
+          - "9.2.0"
+
+        # ES's bundled JDKs crash on the runner's cgroup v2 (NPE in CgroupV2Subsystem),
+        # so each major runs on one of the runner's patched JDKs instead.
+        include:
+          - es-version: "7.17.0"
+            es-major: "7"
+            jdk: "11"
+          - es-version: "8.2.0"
+            es-major: "8"
+            jdk: "17"
+          - es-version: "9.2.0"
+            es-major: "9"
+            jdk: "21"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,13 +148,10 @@ jobs:
         timeout-minutes: 3
         env:
           ES_VERSION: ${{ matrix.es-version }}
+          JDK: ${{ matrix.jdk }}
         run: |
-          # ES's bundled JDK crashes on the runner's cgroup v2 with a NPE in
-          # CgroupV2Subsystem (the bundled JDK predates the cgroup v2 fix).
-          # Run ES against the runner's patched JDK 11 instead, which both
-          # ES 7.0 and 7.17 support (ES <7.12 only reads JAVA_HOME, not ES_JAVA_HOME).
-          export JAVA_HOME="$JAVA_HOME_11_X64"
-          export ES_JAVA_HOME="$JAVA_HOME_11_X64"
+          jdk_home="JAVA_HOME_${JDK}_X64"
+          export ES_JAVA_HOME="${!jdk_home}"
           curl -fsSL --retry 5 --retry-all-errors -o es.tar.gz "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
           tar xzf es.tar.gz
           ES_JAVA_OPTS="-Xms256m -Xmx512m" "elasticsearch-${ES_VERSION}/bin/elasticsearch" \
@@ -167,8 +179,10 @@ jobs:
 
       - name: "Change dependencies"
         env:
-          ES_VERSION: ${{ matrix.es-version }}
-        run: "composer require --no-update --no-interaction --dev elasticsearch/elasticsearch:^$ES_VERSION"
+          ES_MAJOR: ${{ matrix.es-major }}
+        run: |
+          composer remove --no-update --dev graylog2/gelf-php ruflin/elastica elasticsearch/elasticsearch rollbar/rollbar
+          composer require --no-update --no-interaction --dev "elasticsearch/elasticsearch:^$ES_MAJOR" "ruflin/elastica:^$ES_MAJOR"
 
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
         with:
@@ -178,172 +192,8 @@ jobs:
         run: "composer exec phpunit -- --group Elasticsearch,Elastica"
 
       - name: "Run tests with psr/log 3"
-        if: "contains(matrix.dependencies, 'highest') && matrix.php-version >= '8.0'"
+        if: "matrix.es-major == '7'"
         run: |
-          composer remove --no-update --dev graylog2/gelf-php ruflin/elastica elasticsearch/elasticsearch rollbar/rollbar
-          composer require --no-update --no-interaction --dev ruflin/elastica:^7 elasticsearch/elasticsearch:^7
           composer require --no-update psr/log:^3
           composer update
           composer exec phpunit -- --group Elasticsearch,Elastica
-
-  tests-es-8:
-    name: "CI with ES ${{ matrix.es-version }} on PHP ${{ matrix.php-version }}"
-
-    needs: "tests"
-
-    runs-on: "${{ matrix.operating-system }}"
-
-    strategy:
-      fail-fast: false
-
-      matrix:
-        operating-system:
-          - "ubuntu-latest"
-
-        php-version:
-          - "8.1"
-
-        dependencies:
-          - "highest"
-
-        es-version:
-          - "8.2.0"
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # required for elasticsearch
-      - name: Configure sysctl limits
-        run: |
-          sudo swapoff -a
-          sudo sysctl -w vm.swappiness=1
-          sudo sysctl -w fs.file-max=262144
-          sudo sysctl -w vm.max_map_count=262144
-
-      - name: Run Elasticsearch
-        timeout-minutes: 3
-        env:
-          ES_VERSION: ${{ matrix.es-version }}
-        run: |
-          # ES 8's bundled JDK 17 crashes on the runner's cgroup v2 with a NPE
-          # in CgroupV2Subsystem (predates the cgroup v2 fix). Point ES at the
-          # runner's patched JDK 17 instead (ES 8 reads ES_JAVA_HOME).
-          export ES_JAVA_HOME="$JAVA_HOME_17_X64"
-          curl -fsSL --retry 5 --retry-all-errors -o es.tar.gz "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
-          tar xzf es.tar.gz
-          ES_JAVA_OPTS="-Xms256m -Xmx512m" "elasticsearch-${ES_VERSION}/bin/elasticsearch" \
-            -E discovery.type=single-node \
-            -E xpack.security.enabled=false \
-            -d -p /tmp/es.pid
-          until curl -s http://127.0.0.1:9200 | grep -q '"tagline"'; do
-            if [ -f /tmp/es.pid ] && ! kill -0 "$(cat /tmp/es.pid)" 2>/dev/null; then
-              echo "Elasticsearch process died:"
-              cat "elasticsearch-${ES_VERSION}"/logs/*.log 2>/dev/null || true
-              exit 1
-            fi
-            echo "Waiting for Elasticsearch..."
-            sleep 2
-          done
-          echo "Elasticsearch is up"
-
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          coverage: "none"
-          php-version: "${{ matrix.php-version }}"
-          extensions: mongodb, redis, amqp
-          tools: "composer:v2"
-          ini-values: "memory_limit=-1"
-
-      - name: "Change dependencies"
-        run: |
-          composer remove --no-update --dev graylog2/gelf-php ruflin/elastica elasticsearch/elasticsearch rollbar/rollbar
-          composer require --no-update --no-interaction --dev elasticsearch/elasticsearch:^8 ruflin/elastica:^8
-
-      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-        with:
-          dependency-versions: "${{ matrix.dependencies }}"
-
-      - name: "Run tests"
-        run: "composer exec phpunit -- --group Elasticsearch,Elastica"
-
-  tests-es-9:
-    name: "CI with ES ${{ matrix.es-version }} on PHP ${{ matrix.php-version }}"
-
-    needs: "tests"
-
-    runs-on: "${{ matrix.operating-system }}"
-
-    strategy:
-      fail-fast: false
-
-      matrix:
-        operating-system:
-          - "ubuntu-latest"
-
-        php-version:
-          - "8.1"
-
-        dependencies:
-          - "highest"
-
-        es-version:
-          - "9.2.0"
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # required for elasticsearch
-      - name: Configure sysctl limits
-        run: |
-          sudo swapoff -a
-          sudo sysctl -w vm.swappiness=1
-          sudo sysctl -w fs.file-max=262144
-          sudo sysctl -w vm.max_map_count=262144
-
-      - name: Run Elasticsearch
-        timeout-minutes: 3
-        env:
-          ES_VERSION: ${{ matrix.es-version }}
-        run: |
-          # Use the runner's JDK 21 like the ES 7/8 jobs (ES 9 requires 21+).
-          export ES_JAVA_HOME="$JAVA_HOME_21_X64"
-          curl -fsSL --retry 5 --retry-all-errors -o es.tar.gz "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
-          tar xzf es.tar.gz
-          ES_JAVA_OPTS="-Xms256m -Xmx512m" "elasticsearch-${ES_VERSION}/bin/elasticsearch" \
-            -E discovery.type=single-node \
-            -E xpack.security.enabled=false \
-            -d -p /tmp/es.pid
-          until curl -s http://127.0.0.1:9200 | grep -q '"tagline"'; do
-            if [ -f /tmp/es.pid ] && ! kill -0 "$(cat /tmp/es.pid)" 2>/dev/null; then
-              echo "Elasticsearch process died:"
-              cat "elasticsearch-${ES_VERSION}"/logs/*.log 2>/dev/null || true
-              exit 1
-            fi
-            echo "Waiting for Elasticsearch..."
-            sleep 2
-          done
-          echo "Elasticsearch is up"
-
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          coverage: "none"
-          php-version: "${{ matrix.php-version }}"
-          extensions: mongodb, redis, amqp
-          tools: "composer:v2"
-          ini-values: "memory_limit=-1"
-
-      - name: "Change dependencies"
-        run: |
-          composer remove --no-update --dev graylog2/gelf-php ruflin/elastica elasticsearch/elasticsearch rollbar/rollbar
-          composer require --no-update --no-interaction --dev elasticsearch/elasticsearch:^9 ruflin/elastica:^9
-
-      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-        with:
-          dependency-versions: "${{ matrix.dependencies }}"
-
-      - name: "Run tests"
-        run: "composer exec phpunit -- --group Elasticsearch,Elastica"

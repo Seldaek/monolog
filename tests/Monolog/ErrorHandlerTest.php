@@ -267,7 +267,7 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
             'user error' => ['', $userError, ['Fatal Error (E_USER_ERROR): Foo']],
             'handled user error' => [$handled, $userError, ['Fatal Error (E_USER_ERROR): Foo']],
             'fatal error' => ['', $fatal, ['Fatal Error (E_COMPILE_ERROR): Class Bar cannot extend interface Foo']],
-            'fatal error after a handled user error' => [$handled, $userError.$fatal, ['Fatal Error (E_USER_ERROR): Foo', 'Fatal Error (E_COMPILE_ERROR): Class Bar cannot extend interface Foo']],
+            'fatal error after a handled user error' => [$handled, $userError.$fatal, ['Fatal Error (E_COMPILE_ERROR): Class Bar cannot extend interface Foo', 'Fatal Error (E_USER_ERROR): Foo']],
         ];
     }
 

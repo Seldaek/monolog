@@ -272,9 +272,10 @@ class ErrorHandler
     {
         $this->reservedMemory = '';
 
-        $errors = null !== $this->lastFatalData ? [$this->lastFatalData] : [];
+        $errors = [];
 
-        // An E_USER_ERROR which got handled does not stop the script, so it can be followed by another fatal error
+        // An E_USER_ERROR which got handled does not stop the script, so it can be followed by another fatal error.
+        // That one is logged first, as the user error may use up the reserved memory (e.g. after an OOM).
         $lastError = error_get_last();
         if (
             \is_array($lastError)
@@ -282,6 +283,9 @@ class ErrorHandler
             && array_diff_key($lastError, ['trace' => true]) !== array_diff_key($this->lastFatalData ?? [], ['trace' => true])
         ) {
             $errors[] = $lastError;
+        }
+        if (null !== $this->lastFatalData) {
+            $errors[] = $this->lastFatalData;
         }
 
         foreach ($errors as $error) {

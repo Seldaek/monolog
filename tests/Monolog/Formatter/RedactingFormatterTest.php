@@ -510,6 +510,71 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertSame('[REDACTED]', $output['leaked']);
     }
 
+    public static function provideDeepSecretFormatters(): array
+    {
+        return [
+            'fluentd, which does not normalize' => [new FluentdFormatter()],
+            'json with a raised normalize depth' => [(new JsonFormatter())->setMaxNormalizeDepth(20)],
+            'json with a raised normalize depth, wrapped twice' => [new RedactingFormatter((new JsonFormatter())->setMaxNormalizeDepth(20))],
+        ];
+    }
+
+    #[DataProvider('provideDeepSecretFormatters')]
+    public function testRedactsSensitiveKeysNestedDeeperThanTheDefaultDepth(FormatterInterface $inner)
+    {
+        $formatter = new RedactingFormatter($inner);
+
+        foreach ([9, 10, 11, 15, 25] as $levels) {
+            foreach (['context', 'extra'] as $field) {
+                $data = ['password' => 'deep-secret-value'];
+                for ($i = 0; $i < $levels; $i++) {
+                    $data = ['l'.$i => $data];
+                }
+
+                $output = $formatter->format($this->getRecord(...[$field => $data]));
+
+                $this->assertIsString($output);
+                $this->assertStringNotContainsString('deep-secret-value', $output, $field.' nested '.$levels.' levels deep');
+            }
+        }
+    }
+
+    public function testFollowsTheNormalizeDepthOfTheWrappedFormatter()
+    {
+        $data = ['password' => 'deep-secret-value', 'name' => 'deep-name'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        $inner = new JsonFormatter();
+        $formatter = new RedactingFormatter($inner);
+        // set after wrapping, which must be picked up too
+        $inner->setMaxNormalizeDepth(20);
+
+        $output = $formatter->format($this->getRecord(context: $data));
+
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+        $this->assertStringContainsString('deep-name', $output);
+    }
+
+    public function testMasksWhatIsTooDeepToBeLookedInto()
+    {
+        $data = ['token' => 'deep-secret-value', 'obj' => new \stdClass()];
+        for ($i = 0; $i < 10; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        $captured = null;
+        (new RedactingFormatter($this->capturingFormatter($captured)))->format($this->getRecord(context: $data));
+
+        $this->assertNotNull($captured);
+        $level = $captured->context;
+        for ($i = 9; $i > 0; $i--) {
+            $level = $level['l'.$i];
+        }
+        $this->assertSame(['l0' => '[REDACTED]'], $level);
+    }
+
     public static function provideWrappedFormatters(): array
     {
         return [

@@ -41,9 +41,10 @@ use Monolog\Utils;
  * objects carrying them cannot be modified. This is the one part that reflects on
  * every logged object, so it can be turned off with $redactSensitiveParameters.
  *
- * Context and extra are walked as deep as the wrapped NormalizerFormatter normalizes (9
- * levels for other formatters), and arrays or objects nested deeper are replaced by the
- * mask as a whole, as the sensitive keys within them cannot be looked for.
+ * Context and extra are walked as deep as setMaxDepth() says, or by default as deep as the
+ * wrapped NormalizerFormatter normalizes (9 levels for other formatters), and arrays or
+ * objects nested deeper are replaced by the mask as a whole, as the sensitive keys within
+ * them cannot be looked for.
  *
  * Only string and array output can be swept, so wrapping a formatter which returns
  * objects (e.g. the ElasticaFormatter) leaves you with the key masking alone.
@@ -69,7 +70,10 @@ final class RedactingFormatter implements WrappingFormatterInterface
      */
     private const DEFAULT_MAX_DEPTH = 9;
 
-    private int $maxDepth = self::DEFAULT_MAX_DEPTH;
+    private ?int $maxDepth = null;
+
+    /** The max depth in effect for the record(s) being formatted */
+    private int $depthLimit = self::DEFAULT_MAX_DEPTH;
 
     /** @var list<string> Lowercased sensitive keys */
     private array $sensitiveKeys;
@@ -117,9 +121,33 @@ final class RedactingFormatter implements WrappingFormatterInterface
         return $this->formatter;
     }
 
+    /**
+     * How deep to look for sensitive keys in context and extra, anything nested deeper is masked
+     *
+     * @param ?int $maxDepth null to follow the wrapped NormalizerFormatter's max normalize depth
+     */
+    public function setMaxDepth(?int $maxDepth): self
+    {
+        $this->maxDepth = $maxDepth;
+
+        return $this;
+    }
+
+    public function getMaxDepth(): int
+    {
+        if (null !== $this->maxDepth) {
+            return $this->maxDepth;
+        }
+
+        // resolved on every call, as the depth can be changed after wrapping
+        $formatter = Utils::unwrapFormatter($this->formatter);
+
+        return $formatter instanceof NormalizerFormatter ? $formatter->getMaxNormalizeDepth() : self::DEFAULT_MAX_DEPTH;
+    }
+
     public function format(LogRecord $record)
     {
-        $this->maxDepth = $this->getMaxDepth();
+        $this->depthLimit = $this->getMaxDepth();
 
         // secrets must be collected before the keys get masked, as masking loses the values
         $secrets = $this->collectSecrets([$record]);
@@ -129,7 +157,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
     public function formatBatch(array $records)
     {
-        $this->maxDepth = $this->getMaxDepth();
+        $this->depthLimit = $this->getMaxDepth();
 
         $secrets = $this->collectSecrets($records);
 
@@ -138,14 +166,6 @@ final class RedactingFormatter implements WrappingFormatterInterface
         }
 
         return $this->sweep($this->formatter->formatBatch($records), $secrets);
-    }
-
-    private function getMaxDepth(): int
-    {
-        // read on every call, as the depth can be changed after wrapping
-        $formatter = Utils::unwrapFormatter($this->formatter);
-
-        return $formatter instanceof NormalizerFormatter ? $formatter->getMaxNormalizeDepth() : self::DEFAULT_MAX_DEPTH;
     }
 
     private function redactRecord(LogRecord $record): LogRecord
@@ -165,7 +185,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
         foreach ($data as $key => $value) {
             if (\is_string($key) && \in_array(strtolower($key), $this->sensitiveKeys, true)) {
                 $data[$key] = $this->mask;
-            } elseif ((\is_array($value) || \is_object($value)) && $depth >= $this->maxDepth) {
+            } elseif ((\is_array($value) || \is_object($value)) && $depth >= $this->depthLimit) {
                 // too deep to look for sensitive keys in (or self-referencing), and a formatter which
                 // does not normalize would output it as is, so fail closed
                 $data[$key] = $this->mask;
@@ -227,7 +247,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
      */
     private function collect(mixed $data, array &$secrets, array &$seen, int $depth): void
     {
-        if ($depth > $this->maxDepth) {
+        if ($depth > $this->depthLimit) {
             return;
         }
 
@@ -285,7 +305,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
      */
     private function collectSensitiveValue(mixed $value, array &$secrets, int $depth): void
     {
-        if ($depth > $this->maxDepth) {
+        if ($depth > $this->depthLimit) {
             return;
         }
 
@@ -397,7 +417,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
         if (\is_array($formatted)) {
             // a custom formatter may hand back a self-referencing array, the record and batch
             // levels the output adds over the context are allowed for
-            if ($depth > $this->maxDepth + 2) {
+            if ($depth > $this->depthLimit + 2) {
                 return $this->mask;
             }
 

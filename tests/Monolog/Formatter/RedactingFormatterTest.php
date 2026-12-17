@@ -557,6 +557,27 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringContainsString('deep-name', $output);
     }
 
+    public function testMaxDepthCanBeSetExplicitly()
+    {
+        $data = ['password' => 'deep-secret-value', 'name' => 'deep-name'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        $formatter = new RedactingFormatter(new FluentdFormatter());
+        $this->assertSame(9, $formatter->getMaxDepth());
+
+        $formatter->setMaxDepth(20);
+        $this->assertSame(20, $formatter->getMaxDepth());
+        $output = $formatter->format($this->getRecord(context: $data));
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+        $this->assertStringContainsString('deep-name', $output);
+
+        $formatter->setMaxDepth(null);
+        $output = $formatter->format($this->getRecord(context: $data));
+        $this->assertStringNotContainsString('deep-name', $output);
+    }
+
     public function testMasksWhatIsTooDeepToBeLookedInto()
     {
         $data = ['token' => 'deep-secret-value', 'obj' => new \stdClass()];

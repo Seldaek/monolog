@@ -290,7 +290,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
     /**
      * @param list<string>                $secrets
-     * @param array<int, true>            $seen       Ids of the objects visited so far, to survive cyclic graphs
+     * @param array<int, object>          $seen       The objects visited so far by id, to survive cyclic graphs
      * @param array<int, array<int, true>> $containers Ids of the objects each object was found in
      * @param ?int                        $container  Id of the object the data was found in
      */
@@ -332,7 +332,9 @@ final class RedactingFormatter implements WrappingFormatterInterface
         if (isset($seen[$id])) {
             return;
         }
-        $seen[$id] = true;
+        // kept alive until the walk is done, as a freed object's id gets reused, e.g. by the
+        // temporary objects jsonSerialize() returns, which would then be skipped as already seen
+        $seen[$id] = $data;
 
         // the array walks are essentially free, reflecting on objects is not
         if ($this->redactSensitiveParameters) {

@@ -667,6 +667,30 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringContainsString('deep-name', json_encode($output));
     }
 
+    public function testWalksObjectsCreatedByJsonSerializeOnEveryCall()
+    {
+        $wrapper = static fn (array $data) => new class($data) implements \JsonSerializable {
+            public function __construct(private array $data)
+            {
+            }
+
+            public function jsonSerialize(): array
+            {
+                $inner = new \stdClass();
+                $inner->data = $this->data;
+
+                return ['inner' => $inner];
+            }
+        };
+
+        $output = (new RedactingFormatter(new FluentdFormatter()))->format($this->getRecord(context: [
+            'a' => $wrapper(['x' => 'y']),
+            'b' => $wrapper(['password' => 'shallow-secret-value']),
+        ]));
+
+        $this->assertStringNotContainsString('shallow-secret-value', $output);
+    }
+
     public function testLoggingFromALoggedObjectDoesNotLoseTheOuterRecordsState()
     {
         $data = ['password' => 'deep-secret-value'];

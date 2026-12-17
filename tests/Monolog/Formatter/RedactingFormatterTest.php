@@ -632,6 +632,25 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringContainsString('shallow-name', $output);
     }
 
+    #[DataProvider('provideDeepObjectFormatters')]
+    public function testMasksObjectsLeadingToATruncatedOneThroughACycle(FormatterInterface $inner)
+    {
+        $data = ['password' => 'deep-secret-value'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $a = new \stdClass();
+        $b = new \stdClass();
+        $a->b = $b;
+        $b->a = $a;
+        $b->deep = $data;
+
+        $output = (new RedactingFormatter($inner))->format($this->getRecord(context: ['x' => $b, 'y' => $a]));
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+    }
+
     public function testLoggingFromALoggedObjectDoesNotLoseTheOuterRecordsState()
     {
         $data = ['password' => 'deep-secret-value'];

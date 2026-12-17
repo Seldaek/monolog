@@ -240,10 +240,23 @@ final class RedactingFormatter implements WrappingFormatterInterface
     {
         $secrets = [];
         $seen = [];
+        $containers = [];
         $this->truncatedObjects = [];
         foreach ($records as $record) {
-            $this->collect($record->context, $secrets, $seen, 0);
-            $this->collect($record->extra, $secrets, $seen, 0);
+            $this->collect($record->context, $secrets, $seen, $containers, null, 0);
+            $this->collect($record->extra, $secrets, $seen, $containers, null, 0);
+        }
+
+        // an object containing a truncated one is rendered with it, so it must be masked too. Done
+        // after the walk, as a cycle can lead back to an object before it is found truncated
+        $pending = array_keys($this->truncatedObjects);
+        while (null !== ($id = array_pop($pending))) {
+            foreach ($containers[$id] ?? [] as $container => $_) {
+                if (!isset($this->truncatedObjects[$container])) {
+                    $this->truncatedObjects[$container] = true;
+                    $pending[] = $container;
+                }
+            }
         }
 
         if ([] === $secrets) {
@@ -276,40 +289,48 @@ final class RedactingFormatter implements WrappingFormatterInterface
     }
 
     /**
-     * @param list<string>      $secrets
-     * @param array<int, true>  $seen    Ids of the objects visited so far, to survive cyclic graphs
-     * @return bool              Whether some of the data was too deep to be walked
+     * @param list<string>                $secrets
+     * @param array<int, true>            $seen       Ids of the objects visited so far, to survive cyclic graphs
+     * @param array<int, array<int, true>> $containers Ids of the objects each object was found in
+     * @param ?int                        $container  Id of the object the data was found in
      */
-    private function collect(mixed $data, array &$secrets, array &$seen, int $depth): bool
+    private function collect(mixed $data, array &$secrets, array &$seen, array &$containers, ?int $container, int $depth): void
     {
         if ($depth > $this->collectLimit()) {
-            return \is_array($data) || \is_object($data);
+            if (null !== $container && (\is_array($data) || \is_object($data))) {
+                $this->truncatedObjects[$container] = true;
+            }
+
+            return;
         }
 
         if (\is_array($data)) {
-            $truncated = false;
             foreach ($data as $key => $value) {
                 if (\is_string($key) && \in_array(strtolower($key), $this->sensitiveKeys, true)) {
                     // the value is masked in the record, but a nested array's leaves can still
                     // leak elsewhere (e.g. json-encoded by PsrLogMessageProcessor)
-                    $truncated = $this->collectSensitiveValue($value, $secrets, $depth + 1) || $truncated;
+                    $this->collectSensitiveValue($value, $secrets, $container, $depth + 1);
 
                     continue;
                 }
 
-                $truncated = $this->collect($value, $secrets, $seen, $depth + 1) || $truncated;
+                $this->collect($value, $secrets, $seen, $containers, $container, $depth + 1);
             }
 
-            return $truncated;
+            return;
         }
 
         if (!\is_object($data)) {
-            return false;
+            return;
         }
 
         $id = spl_object_id($data);
+        // recorded for objects already seen too, as they may only be found truncated later on
+        if (null !== $container) {
+            $containers[$id][$container] = true;
+        }
         if (isset($seen[$id])) {
-            return isset($this->truncatedObjects[$id]);
+            return;
         }
         $seen[$id] = true;
 
@@ -324,46 +345,41 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
         // formatters normalize an object to its public properties or to jsonSerialize(), so sensitive
         // keys are looked for in both, which also reaches the objects nested inside this one
-        $truncated = $this->collect(get_object_vars($data), $secrets, $seen, $depth);
+        $this->collect(get_object_vars($data), $secrets, $seen, $containers, $id, $depth);
         if ($data instanceof \JsonSerializable) {
             try {
-                $truncated = $this->collect($data->jsonSerialize(), $secrets, $seen, $depth) || $truncated;
+                $this->collect($data->jsonSerialize(), $secrets, $seen, $containers, $id, $depth);
             } catch (\Throwable) {
                 // the wrapped formatter deals with it failing
             }
         }
-
-        if ($truncated) {
-            $this->truncatedObjects[$id] = true;
-        }
-
-        return $truncated;
     }
 
     /**
      * Collects every string leaf nested inside a value under a sensitive key.
      *
      * @param list<string> $secrets
-     * @return bool          Whether some of the value was too deep to be walked
+     * @param ?int         $container Id of the object the value was found in
      */
-    private function collectSensitiveValue(mixed $value, array &$secrets, int $depth): bool
+    private function collectSensitiveValue(mixed $value, array &$secrets, ?int $container, int $depth): void
     {
         if ($depth > $this->collectLimit()) {
-            return true;
+            if (null !== $container) {
+                $this->truncatedObjects[$container] = true;
+            }
+
+            return;
         }
 
         if (\is_array($value)) {
-            $truncated = false;
             foreach ($value as $item) {
-                $truncated = $this->collectSensitiveValue($item, $secrets, $depth + 1) || $truncated;
+                $this->collectSensitiveValue($item, $secrets, $container, $depth + 1);
             }
 
-            return $truncated;
+            return;
         }
 
         $this->addSecret($value, $secrets);
-
-        return false;
     }
 
     /**

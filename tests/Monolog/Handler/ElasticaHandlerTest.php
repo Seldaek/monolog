@@ -15,6 +15,7 @@ use Monolog\Formatter\ElasticaFormatter;
 use Monolog\Formatter\NormalizerFormatter;
 use Monolog\Formatter\RedactingFormatter;
 use Monolog\Level;
+use Monolog\LogRecord;
 use Elastica\Client;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -80,6 +81,35 @@ class ElasticaHandlerTest extends \Monolog\Test\MonologTestCase
         $handler = new ElasticaHandler($this->client, $this->options);
         $handler->handle($msg);
         $handler->handleBatch([$msg]);
+    }
+
+    public function testHandleBatchAppliesLevelAndProcessors()
+    {
+        $debug = $this->getRecord(Level::Debug, 'debug', datetime: new \DateTimeImmutable("@0"));
+        $error = $this->getRecord(Level::Error, 'error', datetime: new \DateTimeImmutable("@0"));
+
+        $formatter = new ElasticaFormatter($this->options['index'], $this->options['type']);
+        $expected = [$formatter->format($error->with(extra: ['processed' => true]))];
+
+        $this->client->expects($this->once())
+            ->method('addDocuments')
+            ->with($expected);
+
+        $handler = new ElasticaHandler($this->client, $this->options, Level::Error);
+        $handler->pushProcessor(function (LogRecord $record) {
+            $record->extra['processed'] = true;
+
+            return $record;
+        });
+        $handler->handleBatch([$debug, $error]);
+    }
+
+    public function testHandleBatchSendsNothingWhenNoRecordIsHandled()
+    {
+        $this->client->expects($this->never())->method('addDocuments');
+
+        $handler = new ElasticaHandler($this->client, $this->options, Level::Error);
+        $handler->handleBatch([$this->getRecord(Level::Debug)]);
     }
 
     /**

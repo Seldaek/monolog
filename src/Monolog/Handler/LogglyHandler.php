@@ -122,15 +122,13 @@ class LogglyHandler extends AbstractProcessingHandler
 
     public function handleBatch(array $records): void
     {
-        $level = $this->level;
-
-        $records = array_filter($records, function ($record) use ($level) {
-            return ($record->level->value >= $level->value);
-        });
-
-        if (\count($records) > 0) {
-            $this->send($this->getFormatter()->formatBatch($records), static::ENDPOINT_BATCH);
+        $records = array_filter($records, $this->isHandling(...));
+        if (0 === \count($records)) {
+            return;
         }
+
+        $records = array_map($this->processRecord(...), array_values($records));
+        $this->send($this->getFormatter()->formatBatch($records), static::ENDPOINT_BATCH);
     }
 
     protected function send(string $data, string $endpoint): void

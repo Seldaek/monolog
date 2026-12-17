@@ -120,6 +120,12 @@ class ElasticaHandler extends AbstractProcessingHandler
      */
     public function handleBatch(array $records): void
     {
+        $records = array_filter($records, $this->isHandling(...));
+        if (0 === \count($records)) {
+            return;
+        }
+
+        $records = array_map($this->processRecord(...), array_values($records));
         $documents = $this->getFormatter()->formatBatch($records);
         $this->bulkSend($documents);
     }

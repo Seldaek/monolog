@@ -151,7 +151,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
     public function format(LogRecord $record)
     {
-        return $this->withOwnState(function () use ($record) {
+        return $this->withOwnState(function () use ($record): mixed {
             // secrets must be collected before the keys get masked, as masking loses the values
             $secrets = $this->collectSecrets([$record]);
 
@@ -161,7 +161,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
     public function formatBatch(array $records)
     {
-        return $this->withOwnState(function () use ($records) {
+        return $this->withOwnState(function () use ($records): mixed {
             $secrets = $this->collectSecrets($records);
 
             foreach ($records as $key => $record) {

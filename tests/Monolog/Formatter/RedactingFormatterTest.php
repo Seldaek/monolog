@@ -578,6 +578,16 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringNotContainsString('deep-name', $output);
     }
 
+    public function testALoweredDepthStillCollectsSecretsInterpolatedIntoTheMessage()
+    {
+        $record = $this->getRecord(message: 'got {a}', context: ['a' => ['b' => ['c' => ['d' => ['password' => 'deep-secret-value']]]]]);
+        $record = (new PsrLogMessageProcessor())($record);
+
+        $output = (new RedactingFormatter((new JsonFormatter())->setMaxNormalizeDepth(3)))->format($record);
+
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+    }
+
     public function testMasksWhatIsTooDeepToBeLookedInto()
     {
         $data = ['token' => 'deep-secret-value', 'obj' => new \stdClass()];

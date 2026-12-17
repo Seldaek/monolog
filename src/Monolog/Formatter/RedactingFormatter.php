@@ -168,6 +168,13 @@ final class RedactingFormatter implements WrappingFormatterInterface
         return $this->sweep($this->formatter->formatBatch($records), $secrets);
     }
 
+    private function collectLimit(): int
+    {
+        // a lowered depth only limits what the formatter renders, secrets deeper in the record
+        // can still reach the output through e.g. a message interpolated by PsrLogMessageProcessor
+        return max($this->depthLimit, self::DEFAULT_MAX_DEPTH);
+    }
+
     private function redactRecord(LogRecord $record): LogRecord
     {
         return $record->with(
@@ -247,7 +254,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
      */
     private function collect(mixed $data, array &$secrets, array &$seen, int $depth): void
     {
-        if ($depth > $this->depthLimit) {
+        if ($depth > $this->collectLimit()) {
             return;
         }
 
@@ -305,7 +312,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
      */
     private function collectSensitiveValue(mixed $value, array &$secrets, int $depth): void
     {
-        if ($depth > $this->depthLimit) {
+        if ($depth > $this->collectLimit()) {
             return;
         }
 

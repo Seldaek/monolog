@@ -588,6 +588,50 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringNotContainsString('deep-secret-value', $output);
     }
 
+    public static function provideDeepObjectFormatters(): array
+    {
+        return [
+            'json' => [new JsonFormatter()],
+            'fluentd' => [new FluentdFormatter()],
+        ];
+    }
+
+    #[DataProvider('provideDeepObjectFormatters')]
+    public function testMasksObjectsNestingSecretsDeeperThanTheMaxDepth(FormatterInterface $inner)
+    {
+        $data = ['password' => 'deep-secret-value'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $user = new \stdClass();
+        $user->data = $data;
+
+        $serializable = new class($data) implements \JsonSerializable {
+            public function __construct(private array $data)
+            {
+            }
+
+            public function jsonSerialize(): array
+            {
+                return $this->data;
+            }
+        };
+
+        $shallow = new \stdClass();
+        $shallow->name = 'shallow-name';
+
+        $output = (new RedactingFormatter($inner))->format($this->getRecord(context: [
+            'user' => $user,
+            'nested' => ['wrapper' => $user],
+            'serializable' => $serializable,
+            'shallow' => $shallow,
+        ]));
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+        $this->assertStringContainsString('shallow-name', $output);
+    }
+
     public function testMasksWhatIsTooDeepToBeLookedInto()
     {
         $data = ['token' => 'deep-secret-value', 'obj' => new \stdClass()];

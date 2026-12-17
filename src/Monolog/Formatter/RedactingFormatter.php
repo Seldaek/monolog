@@ -41,6 +41,12 @@ use Monolog\Utils;
  * objects carrying them cannot be modified. This is the one part that reflects on
  * every logged object, so it can be turned off with $redactSensitiveParameters.
  *
+ * Context and extra are walked as deep as setMaxDepth() says, or by default as deep as the
+ * wrapped NormalizerFormatter normalizes (9 levels for other formatters), and arrays or
+ * objects nested deeper are replaced by the mask as a whole, as the sensitive keys within
+ * them cannot be looked for. As formatters render objects in full, an object which itself
+ * nests deeper than that (and at least 9 levels) is masked as a whole too.
+ *
  * Only string and array output can be swept, so wrapping a formatter which returns
  * objects (e.g. the ElasticaFormatter) leaves you with the key masking alone.
  *
@@ -60,9 +66,18 @@ final class RedactingFormatter implements WrappingFormatterInterface
     public const TOKEN_PATTERN = '{\b(?:[a-z]+_)*[a-zA-Z0-9]{30,}\b}';
 
     /**
-     * How deep to walk the record and the output, mirrors NormalizerFormatter's default
+     * How deep to walk the record and the output when the wrapped formatter does not
+     * normalize, mirrors NormalizerFormatter's default
      */
-    private const MAX_DEPTH = 9;
+    private const DEFAULT_MAX_DEPTH = 9;
+
+    private ?int $maxDepth = null;
+
+    /** The max depth in effect for the record(s) being formatted */
+    private int $depthLimit = self::DEFAULT_MAX_DEPTH;
+
+    /** @var array<int, true> Ids of the objects nesting deeper than secrets could be collected from */
+    private array $truncatedObjects = [];
 
     /** @var list<string> Lowercased sensitive keys */
     private array $sensitiveKeys;
@@ -110,23 +125,77 @@ final class RedactingFormatter implements WrappingFormatterInterface
         return $this->formatter;
     }
 
+    /**
+     * How deep to look for sensitive keys in context and extra, anything nested deeper is masked
+     *
+     * @param ?int $maxDepth null to follow the wrapped NormalizerFormatter's max normalize depth
+     */
+    public function setMaxDepth(?int $maxDepth): self
+    {
+        $this->maxDepth = $maxDepth;
+
+        return $this;
+    }
+
+    public function getMaxDepth(): int
+    {
+        if (null !== $this->maxDepth) {
+            return $this->maxDepth;
+        }
+
+        // resolved on every call, as the depth can be changed after wrapping
+        $formatter = Utils::unwrapFormatter($this->formatter);
+
+        return $formatter instanceof NormalizerFormatter ? $formatter->getMaxNormalizeDepth() : self::DEFAULT_MAX_DEPTH;
+    }
+
     public function format(LogRecord $record)
     {
-        // secrets must be collected before the keys get masked, as masking loses the values
-        $secrets = $this->collectSecrets([$record]);
+        return $this->withOwnState(function () use ($record): mixed {
+            // secrets must be collected before the keys get masked, as masking loses the values
+            $secrets = $this->collectSecrets([$record]);
 
-        return $this->sweep($this->formatter->format($this->redactRecord($record)), $secrets);
+            return $this->sweep($this->formatter->format($this->redactRecord($record)), $secrets);
+        });
     }
 
     public function formatBatch(array $records)
     {
-        $secrets = $this->collectSecrets($records);
+        return $this->withOwnState(function () use ($records): mixed {
+            $secrets = $this->collectSecrets($records);
 
-        foreach ($records as $key => $record) {
-            $records[$key] = $this->redactRecord($record);
+            foreach ($records as $key => $record) {
+                $records[$key] = $this->redactRecord($record);
+            }
+
+            return $this->sweep($this->formatter->formatBatch($records), $secrets);
+        });
+    }
+
+    /**
+     * @template T
+     * @param  \Closure(): T $callback
+     * @return T
+     */
+    private function withOwnState(\Closure $callback): mixed
+    {
+        // a logged object's jsonSerialize() or __toString() may log through this same formatter
+        // while a record is being formatted, which must not clobber that record's state
+        $previous = [$this->depthLimit, $this->truncatedObjects];
+        $this->depthLimit = $this->getMaxDepth();
+
+        try {
+            return $callback();
+        } finally {
+            [$this->depthLimit, $this->truncatedObjects] = $previous;
         }
+    }
 
-        return $this->sweep($this->formatter->formatBatch($records), $secrets);
+    private function collectLimit(): int
+    {
+        // a lowered depth only limits what the formatter renders, secrets deeper in the record
+        // can still reach the output through e.g. a message interpolated by PsrLogMessageProcessor
+        return max($this->depthLimit, self::DEFAULT_MAX_DEPTH);
     }
 
     private function redactRecord(LogRecord $record): LogRecord
@@ -143,13 +212,15 @@ final class RedactingFormatter implements WrappingFormatterInterface
      */
     private function redactKeys(array $data, int $depth = 0): array
     {
-        // context comes from userland and can hold a self-referencing array
-        if ($depth > self::MAX_DEPTH) {
-            return $data;
-        }
-
         foreach ($data as $key => $value) {
             if (\is_string($key) && \in_array(strtolower($key), $this->sensitiveKeys, true)) {
+                $data[$key] = $this->mask;
+            } elseif ((\is_array($value) || \is_object($value)) && $depth >= $this->depthLimit) {
+                // too deep to look for sensitive keys in (or self-referencing), and a formatter which
+                // does not normalize would output it as is, so fail closed
+                $data[$key] = $this->mask;
+            } elseif (\is_object($value) && isset($this->truncatedObjects[spl_object_id($value)])) {
+                // formatters render objects in full, and those cannot be modified, so fail closed
                 $data[$key] = $this->mask;
             } elseif (\is_array($value)) {
                 $data[$key] = $this->redactKeys($value, $depth + 1);
@@ -169,9 +240,23 @@ final class RedactingFormatter implements WrappingFormatterInterface
     {
         $secrets = [];
         $seen = [];
+        $containers = [];
+        $this->truncatedObjects = [];
         foreach ($records as $record) {
-            $this->collect($record->context, $secrets, $seen, 0);
-            $this->collect($record->extra, $secrets, $seen, 0);
+            $this->collect($record->context, $secrets, $seen, $containers, null, 0);
+            $this->collect($record->extra, $secrets, $seen, $containers, null, 0);
+        }
+
+        // an object containing a truncated one is rendered with it, so it must be masked too. Done
+        // after the walk, as a cycle can lead back to an object before it is found truncated
+        $pending = array_keys($this->truncatedObjects);
+        while (null !== ($id = array_pop($pending))) {
+            foreach ($containers[$id] ?? [] as $container => $_) {
+                if (!isset($this->truncatedObjects[$container])) {
+                    $this->truncatedObjects[$container] = true;
+                    $pending[] = $container;
+                }
+            }
         }
 
         if ([] === $secrets) {
@@ -204,12 +289,18 @@ final class RedactingFormatter implements WrappingFormatterInterface
     }
 
     /**
-     * @param list<string>      $secrets
-     * @param array<int, true>  $seen    Ids of the objects visited so far, to survive cyclic graphs
+     * @param list<string>                $secrets
+     * @param array<int, object>          $seen       The objects visited so far by id, to survive cyclic graphs
+     * @param array<int, array<int, true>> $containers Ids of the objects each object was found in
+     * @param ?int                        $container  Id of the object the data was found in
      */
-    private function collect(mixed $data, array &$secrets, array &$seen, int $depth): void
+    private function collect(mixed $data, array &$secrets, array &$seen, array &$containers, ?int $container, int $depth): void
     {
-        if ($depth > self::MAX_DEPTH) {
+        if ($depth > $this->collectLimit()) {
+            if (null !== $container && (\is_array($data) || \is_object($data))) {
+                $this->truncatedObjects[$container] = true;
+            }
+
             return;
         }
 
@@ -218,12 +309,12 @@ final class RedactingFormatter implements WrappingFormatterInterface
                 if (\is_string($key) && \in_array(strtolower($key), $this->sensitiveKeys, true)) {
                     // the value is masked in the record, but a nested array's leaves can still
                     // leak elsewhere (e.g. json-encoded by PsrLogMessageProcessor)
-                    $this->collectSensitiveValue($value, $secrets, $depth + 1);
+                    $this->collectSensitiveValue($value, $secrets, $container, $depth + 1);
 
                     continue;
                 }
 
-                $this->collect($value, $secrets, $seen, $depth + 1);
+                $this->collect($value, $secrets, $seen, $containers, $container, $depth + 1);
             }
 
             return;
@@ -234,10 +325,16 @@ final class RedactingFormatter implements WrappingFormatterInterface
         }
 
         $id = spl_object_id($data);
+        // recorded for objects already seen too, as they may only be found truncated later on
+        if (null !== $container) {
+            $containers[$id][$container] = true;
+        }
         if (isset($seen[$id])) {
             return;
         }
-        $seen[$id] = true;
+        // kept alive until the walk is done, as a freed object's id gets reused, e.g. by the
+        // temporary objects jsonSerialize() returns, which would then be skipped as already seen
+        $seen[$id] = $data;
 
         // the array walks are essentially free, reflecting on objects is not
         if ($this->redactSensitiveParameters) {
@@ -250,10 +347,10 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
         // formatters normalize an object to its public properties or to jsonSerialize(), so sensitive
         // keys are looked for in both, which also reaches the objects nested inside this one
-        $this->collect(get_object_vars($data), $secrets, $seen, $depth);
+        $this->collect(get_object_vars($data), $secrets, $seen, $containers, $id, $depth);
         if ($data instanceof \JsonSerializable) {
             try {
-                $this->collect($data->jsonSerialize(), $secrets, $seen, $depth);
+                $this->collect($data->jsonSerialize(), $secrets, $seen, $containers, $id, $depth);
             } catch (\Throwable) {
                 // the wrapped formatter deals with it failing
             }
@@ -264,16 +361,21 @@ final class RedactingFormatter implements WrappingFormatterInterface
      * Collects every string leaf nested inside a value under a sensitive key.
      *
      * @param list<string> $secrets
+     * @param ?int         $container Id of the object the value was found in
      */
-    private function collectSensitiveValue(mixed $value, array &$secrets, int $depth): void
+    private function collectSensitiveValue(mixed $value, array &$secrets, ?int $container, int $depth): void
     {
-        if ($depth > self::MAX_DEPTH) {
+        if ($depth > $this->collectLimit()) {
+            if (null !== $container) {
+                $this->truncatedObjects[$container] = true;
+            }
+
             return;
         }
 
         if (\is_array($value)) {
             foreach ($value as $item) {
-                $this->collectSensitiveValue($item, $secrets, $depth + 1);
+                $this->collectSensitiveValue($item, $secrets, $container, $depth + 1);
             }
 
             return;
@@ -358,12 +460,6 @@ final class RedactingFormatter implements WrappingFormatterInterface
             return $formatted;
         }
 
-        // deeper than any formatter will render anyway, and a custom one may well
-        // hand back a self-referencing array
-        if ($depth > self::MAX_DEPTH) {
-            return $formatted;
-        }
-
         if (\is_string($formatted)) {
             if ([] !== $secrets) {
                 $formatted = str_replace($secrets, $this->mask, $formatted);
@@ -383,6 +479,12 @@ final class RedactingFormatter implements WrappingFormatterInterface
         }
 
         if (\is_array($formatted)) {
+            // a custom formatter may hand back a self-referencing array. Objects are output as deep as
+            // they were collected, plus the record, batch and class name levels formatters add
+            if ($depth > $this->collectLimit() + 3) {
+                return $this->mask;
+            }
+
             foreach ($formatted as $key => $value) {
                 $formatted[$key] = $this->sweep($value, $secrets, $depth + 1);
             }

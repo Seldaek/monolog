@@ -510,6 +510,233 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertSame('[REDACTED]', $output['leaked']);
     }
 
+    public static function provideDeepSecretFormatters(): array
+    {
+        return [
+            'fluentd, which does not normalize' => [new FluentdFormatter()],
+            'json with a raised normalize depth' => [(new JsonFormatter())->setMaxNormalizeDepth(20)],
+            'json with a raised normalize depth, wrapped twice' => [new RedactingFormatter((new JsonFormatter())->setMaxNormalizeDepth(20))],
+        ];
+    }
+
+    #[DataProvider('provideDeepSecretFormatters')]
+    public function testRedactsSensitiveKeysNestedDeeperThanTheDefaultDepth(FormatterInterface $inner)
+    {
+        $formatter = new RedactingFormatter($inner);
+
+        foreach ([9, 10, 11, 15, 25] as $levels) {
+            foreach (['context', 'extra'] as $field) {
+                $data = ['password' => 'deep-secret-value'];
+                for ($i = 0; $i < $levels; $i++) {
+                    $data = ['l'.$i => $data];
+                }
+
+                $output = $formatter->format($this->getRecord(...[$field => $data]));
+
+                $this->assertIsString($output);
+                $this->assertStringNotContainsString('deep-secret-value', $output, $field.' nested '.$levels.' levels deep');
+            }
+        }
+    }
+
+    public function testFollowsTheNormalizeDepthOfTheWrappedFormatter()
+    {
+        $data = ['password' => 'deep-secret-value', 'name' => 'deep-name'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        $inner = new JsonFormatter();
+        $formatter = new RedactingFormatter($inner);
+        // set after wrapping, which must be picked up too
+        $inner->setMaxNormalizeDepth(20);
+
+        $output = $formatter->format($this->getRecord(context: $data));
+
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+        $this->assertStringContainsString('deep-name', $output);
+    }
+
+    public function testMaxDepthCanBeSetExplicitly()
+    {
+        $data = ['password' => 'deep-secret-value', 'name' => 'deep-name'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        $formatter = new RedactingFormatter(new FluentdFormatter());
+        $this->assertSame(9, $formatter->getMaxDepth());
+
+        $formatter->setMaxDepth(20);
+        $this->assertSame(20, $formatter->getMaxDepth());
+        $output = $formatter->format($this->getRecord(context: $data));
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+        $this->assertStringContainsString('deep-name', $output);
+
+        $formatter->setMaxDepth(null);
+        $output = $formatter->format($this->getRecord(context: $data));
+        $this->assertStringNotContainsString('deep-name', $output);
+    }
+
+    public function testALoweredDepthStillCollectsSecretsInterpolatedIntoTheMessage()
+    {
+        $record = $this->getRecord(message: 'got {a}', context: ['a' => ['b' => ['c' => ['d' => ['password' => 'deep-secret-value']]]]]);
+        $record = (new PsrLogMessageProcessor())($record);
+
+        $output = (new RedactingFormatter((new JsonFormatter())->setMaxNormalizeDepth(3)))->format($record);
+
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+    }
+
+    public static function provideDeepObjectFormatters(): array
+    {
+        return [
+            'json' => [new JsonFormatter()],
+            'fluentd' => [new FluentdFormatter()],
+        ];
+    }
+
+    #[DataProvider('provideDeepObjectFormatters')]
+    public function testMasksObjectsNestingSecretsDeeperThanTheMaxDepth(FormatterInterface $inner)
+    {
+        $data = ['password' => 'deep-secret-value'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $user = new \stdClass();
+        $user->data = $data;
+
+        $serializable = new class($data) implements \JsonSerializable {
+            public function __construct(private array $data)
+            {
+            }
+
+            public function jsonSerialize(): array
+            {
+                return $this->data;
+            }
+        };
+
+        $shallow = new \stdClass();
+        $shallow->name = 'shallow-name';
+
+        $output = (new RedactingFormatter($inner))->format($this->getRecord(context: [
+            'user' => $user,
+            'nested' => ['wrapper' => $user],
+            'serializable' => $serializable,
+            'shallow' => $shallow,
+        ]));
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+        $this->assertStringContainsString('shallow-name', $output);
+    }
+
+    #[DataProvider('provideDeepObjectFormatters')]
+    public function testMasksObjectsLeadingToATruncatedOneThroughACycle(FormatterInterface $inner)
+    {
+        $data = ['password' => 'deep-secret-value'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $a = new \stdClass();
+        $b = new \stdClass();
+        $a->b = $b;
+        $b->a = $a;
+        $b->deep = $data;
+
+        $output = (new RedactingFormatter($inner))->format($this->getRecord(context: ['x' => $b, 'y' => $a]));
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+    }
+
+    public function testALoweredDepthDoesNotMaskObjectsInArrayOutput()
+    {
+        $data = ['name' => 'deep-name'];
+        for ($i = 0; $i < 6; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $object = new \stdClass();
+        $object->data = $data;
+
+        $formatter = new RedactingFormatter((new NormalizerFormatter())->setMaxNormalizeDepth(3));
+        $output = $formatter->format($this->getRecord(context: ['object' => $object, 'token' => 'tok-supersecret-value']));
+
+        $this->assertIsArray($output);
+        $this->assertStringContainsString('deep-name', json_encode($output));
+    }
+
+    public function testWalksObjectsCreatedByJsonSerializeOnEveryCall()
+    {
+        $wrapper = static fn (array $data) => new class($data) implements \JsonSerializable {
+            public function __construct(private array $data)
+            {
+            }
+
+            public function jsonSerialize(): array
+            {
+                $inner = new \stdClass();
+                $inner->data = $this->data;
+
+                return ['inner' => $inner];
+            }
+        };
+
+        $output = (new RedactingFormatter(new FluentdFormatter()))->format($this->getRecord(context: [
+            'a' => $wrapper(['x' => 'y']),
+            'b' => $wrapper(['password' => 'shallow-secret-value']),
+        ]));
+
+        $this->assertStringNotContainsString('shallow-secret-value', $output);
+    }
+
+    public function testLoggingFromALoggedObjectDoesNotLoseTheOuterRecordsState()
+    {
+        $data = ['password' => 'deep-secret-value'];
+        for ($i = 0; $i < 12; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $deep = new \stdClass();
+        $deep->data = $data;
+
+        $formatter = new RedactingFormatter(new FluentdFormatter());
+        $reentrant = new class($formatter, $this->getRecord()) implements \JsonSerializable {
+            public function __construct(private RedactingFormatter $formatter, private LogRecord $record)
+            {
+            }
+
+            public function jsonSerialize(): array
+            {
+                $this->formatter->format($this->record);
+
+                return [];
+            }
+        };
+
+        $output = $formatter->format($this->getRecord(context: ['deep' => $deep, 'reentrant' => $reentrant]));
+
+        $this->assertStringNotContainsString('deep-secret-value', $output);
+    }
+
+    public function testMasksWhatIsTooDeepToBeLookedInto()
+    {
+        $data = ['token' => 'deep-secret-value', 'obj' => new \stdClass()];
+        for ($i = 0; $i < 10; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        $captured = null;
+        (new RedactingFormatter($this->capturingFormatter($captured)))->format($this->getRecord(context: $data));
+
+        $this->assertNotNull($captured);
+        $level = $captured->context;
+        for ($i = 9; $i > 0; $i--) {
+            $level = $level['l'.$i];
+        }
+        $this->assertSame(['l0' => '[REDACTED]'], $level);
+    }
+
     public static function provideWrappedFormatters(): array
     {
         return [

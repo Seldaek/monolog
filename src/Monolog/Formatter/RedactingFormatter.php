@@ -477,9 +477,9 @@ final class RedactingFormatter implements WrappingFormatterInterface
         }
 
         if (\is_array($formatted)) {
-            // a custom formatter may hand back a self-referencing array, the record and batch
-            // levels the output adds over the context are allowed for
-            if ($depth > $this->depthLimit + 2) {
+            // a custom formatter may hand back a self-referencing array. Objects are output as deep as
+            // they were collected, plus the record, batch and class name levels formatters add
+            if ($depth > $this->collectLimit() + 3) {
                 return $this->mask;
             }
 

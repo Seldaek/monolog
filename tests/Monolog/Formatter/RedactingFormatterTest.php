@@ -651,6 +651,22 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringNotContainsString('deep-secret-value', $output);
     }
 
+    public function testALoweredDepthDoesNotMaskObjectsInArrayOutput()
+    {
+        $data = ['name' => 'deep-name'];
+        for ($i = 0; $i < 6; $i++) {
+            $data = ['l'.$i => $data];
+        }
+        $object = new \stdClass();
+        $object->data = $data;
+
+        $formatter = new RedactingFormatter((new NormalizerFormatter())->setMaxNormalizeDepth(3));
+        $output = $formatter->format($this->getRecord(context: ['object' => $object, 'token' => 'tok-supersecret-value']));
+
+        $this->assertIsArray($output);
+        $this->assertStringContainsString('deep-name', json_encode($output));
+    }
+
     public function testLoggingFromALoggedObjectDoesNotLoseTheOuterRecordsState()
     {
         $data = ['password' => 'deep-secret-value'];

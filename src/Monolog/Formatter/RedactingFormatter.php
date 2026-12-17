@@ -151,25 +151,44 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
     public function format(LogRecord $record)
     {
-        $this->depthLimit = $this->getMaxDepth();
+        return $this->withOwnState(function () use ($record) {
+            // secrets must be collected before the keys get masked, as masking loses the values
+            $secrets = $this->collectSecrets([$record]);
 
-        // secrets must be collected before the keys get masked, as masking loses the values
-        $secrets = $this->collectSecrets([$record]);
-
-        return $this->sweep($this->formatter->format($this->redactRecord($record)), $secrets);
+            return $this->sweep($this->formatter->format($this->redactRecord($record)), $secrets);
+        });
     }
 
     public function formatBatch(array $records)
     {
+        return $this->withOwnState(function () use ($records) {
+            $secrets = $this->collectSecrets($records);
+
+            foreach ($records as $key => $record) {
+                $records[$key] = $this->redactRecord($record);
+            }
+
+            return $this->sweep($this->formatter->formatBatch($records), $secrets);
+        });
+    }
+
+    /**
+     * @template T
+     * @param  \Closure(): T $callback
+     * @return T
+     */
+    private function withOwnState(\Closure $callback): mixed
+    {
+        // a logged object's jsonSerialize() or __toString() may log through this same formatter
+        // while a record is being formatted, which must not clobber that record's state
+        $previous = [$this->depthLimit, $this->truncatedObjects];
         $this->depthLimit = $this->getMaxDepth();
 
-        $secrets = $this->collectSecrets($records);
-
-        foreach ($records as $key => $record) {
-            $records[$key] = $this->redactRecord($record);
+        try {
+            return $callback();
+        } finally {
+            [$this->depthLimit, $this->truncatedObjects] = $previous;
         }
-
-        return $this->sweep($this->formatter->formatBatch($records), $secrets);
     }
 
     private function collectLimit(): int

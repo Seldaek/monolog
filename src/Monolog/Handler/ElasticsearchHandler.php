@@ -200,9 +200,11 @@ class ElasticsearchHandler extends AbstractProcessingHandler
      */
     protected function createExceptionFromResponses($responses): Throwable
     {
+        $opType = $this->options['op_type'];
+
         foreach ($responses['items'] ?? [] as $item) {
-            if (isset($item['index']['error'])) {
-                return $this->createExceptionFromError($item['index']['error']);
+            if (isset($item[$opType]['error'])) {
+                return $this->createExceptionFromError($item[$opType]['error']);
             }
         }
 

@@ -169,4 +169,21 @@ class WhatFailureGroupHandlerTest extends \Monolog\Test\MonologTestCase
 
         self::assertSame([], $t2->getRecords()[0]->extra);
     }
+
+    public function testResetIgnoresFailuresAndResetsTheOtherHandlers()
+    {
+        $failing = new class extends TestHandler {
+            public function reset(): void
+            {
+                throw new \RuntimeException('reset failed');
+            }
+        };
+        $test = new TestHandler();
+        $test->handle($this->getRecord());
+        $handler = new WhatFailureGroupHandler([$failing, $test]);
+
+        $handler->reset();
+
+        $this->assertSame([], $test->getRecords());
+    }
 }

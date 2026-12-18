@@ -12,6 +12,7 @@
 namespace Monolog\Handler;
 
 use Monolog\LogRecord;
+use Monolog\ResettableInterface;
 use Throwable;
 
 /**
@@ -60,6 +61,24 @@ class WhatFailureGroupHandler extends GroupHandler
                 $handler->handleBatch(array_map(fn ($record) => clone $record, $records));
             } catch (Throwable) {
                 // What failure?
+            }
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function reset(): void
+    {
+        $this->resetProcessors();
+
+        foreach ($this->handlers as $handler) {
+            if ($handler instanceof ResettableInterface) {
+                try {
+                    $handler->reset();
+                } catch (Throwable) {
+                    // What failure?
+                }
             }
         }
     }

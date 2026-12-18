@@ -381,15 +381,15 @@
     <MixedArgument>
       <code><![CDATA[$documents]]></code>
       <code><![CDATA[$error['caused_by']]]></code>
-      <code><![CDATA[$item['index']['error']]]></code>
+      <code><![CDATA[$item[$opType]['error']]]></code>
     </MixedArgument>
     <MixedArgumentTypeCoercion>
       <code><![CDATA[[$record->formatted]]]></code>
     </MixedArgumentTypeCoercion>
     <MixedArrayAccess>
       <code><![CDATA[$client::VERSION[0]]]></code>
-      <code><![CDATA[$item['index']]]></code>
-      <code><![CDATA[$item['index']['error']]]></code>
+      <code><![CDATA[$item[$opType]]]></code>
+      <code><![CDATA[$item[$opType]['error']]]></code>
     </MixedArrayAccess>
     <MixedAssignment>
       <code><![CDATA[$documents]]></code>

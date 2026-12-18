@@ -387,4 +387,28 @@ class SlackRecordTest extends \Monolog\Test\MonologTestCase
         $this->assertSame('test', $data['attachments'][0]['fallback']);
         $this->assertContains(['title' => 'Info', 'value' => 'monolog', 'short' => false], $data['attachments'][0]['fields']);
     }
+
+    public function testExcludeFieldsOnlyRemovesTheFullPath()
+    {
+        $record = $this->getRecord(Level::Warning, 'test', context: ['a' => ['a' => 1, 'b' => 2], 'context' => ['c' => 3]]);
+
+        $slackRecord = new SlackRecord(null, null, true, null, true, true, ['context.a.a', 'context.context', 'context.a.b.child', 'context.missing.child']);
+        $data = $slackRecord->getSlackData($record);
+
+        $this->assertSame(
+            [['title' => 'Context', 'value' => \sprintf('```%s```', json_encode(['a' => ['b' => 2]], JSON_PRETTY_PRINT)), 'short' => false]],
+            $data['attachments'][0]['fields']
+        );
+    }
+
+    public function testExcludeFieldsRemovesNullValues()
+    {
+        $record = $this->getRecord(Level::Warning, 'test', context: ['token' => null, 'id' => 7]);
+
+        $slackRecord = new SlackRecord(null, null, true, null, false, true, ['context.token']);
+        $data = $slackRecord->getSlackData($record);
+
+        $this->assertContains(['title' => 'Id', 'value' => 7, 'short' => false], $data['attachments'][0]['fields']);
+        $this->assertNotContains('Token', array_column($data['attachments'][0]['fields'], 'title'));
+    }
 }

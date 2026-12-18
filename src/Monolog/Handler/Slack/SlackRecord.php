@@ -362,18 +362,15 @@ class SlackRecord
         $recordData = $record->toArray();
         foreach ($this->excludeFields as $field) {
             $keys = explode('.', $field);
+            $lastKey = array_pop($keys);
             $node = &$recordData;
-            $lastKey = end($keys);
             foreach ($keys as $key) {
-                if (!\is_array($node) || !isset($node[$key])) {
-                    break;
-                }
-                if ($lastKey === $key) {
-                    unset($node[$key]);
-                    break;
+                if (!isset($node[$key]) || !\is_array($node[$key])) {
+                    continue 2;
                 }
                 $node = &$node[$key];
             }
+            unset($node[$lastKey]);
         }
 
         return $recordData;

@@ -151,6 +151,38 @@ class TelegramBotHandlerTest extends \Monolog\Test\MonologTestCase
         );
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideHtmlMessagesWithTagTooLongForAChunk(): array
+    {
+        $url = 'https://example.com/?q=';
+
+        return [
+            'tag longer than a chunk' => ['<a href="' . $url . str_repeat('x', 5000) . '">link</a>'],
+            'tag and its closing tag longer than a chunk' => ['<a href="' . $url . str_repeat('x', 4059) . '">' . str_repeat('y', 100) . '</a>'],
+        ];
+    }
+
+    #[DataProvider('provideHtmlMessagesWithTagTooLongForAChunk')]
+    public function testSplittingHtmlMessageWithTagTooLongForAChunk(string $message): void
+    {
+        $handler = new TelegramBotHandler('testKey', 'testChannel', Level::Debug, true, 'HTML', false, true, true);
+        $reflection = new \ReflectionClass($handler);
+        $invoke = $reflection->getMethod('handleMessageLength');
+        $maxMessageLength = $reflection->getConstant('MAX_MESSAGE_LENGTH');
+
+        /** @var string[] $result */
+        $result = $invoke->invoke($handler, $message);
+
+        foreach ($result as $key => $chunk) {
+            $this->assertNotSame('', $chunk, "chunk $key should not be empty");
+            $this->assertLessThanOrEqual($maxMessageLength, \strlen($chunk));
+        }
+
+        $this->assertSame($message, implode('', $result));
+    }
+
     public function testSplittingMessageDoesNotCutMultibyteCharacters(): void
     {
         $handler = new TelegramBotHandler('testKey', 'testChannel', Level::Debug, true, null, false, true, true);

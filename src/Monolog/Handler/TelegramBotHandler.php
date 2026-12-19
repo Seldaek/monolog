@@ -351,10 +351,20 @@ class TelegramBotHandler extends AbstractProcessingHandler
             return $this->splitHtmlMessage($message, self::MAX_MESSAGE_LENGTH);
         }
 
+        return $this->splitPlainMessage($message, self::MAX_MESSAGE_LENGTH);
+    }
+
+    /**
+     * Splits $message into chunks of at most $maxLength bytes
+     *
+     * @return string[]
+     */
+    private function splitPlainMessage(string $message, int $maxLength): array
+    {
         $chunks = [];
         while ($message !== '') {
             // cut at a character boundary so no chunk ends in the middle of a multibyte character
-            $chunk = Utils::substr($message, 0, self::MAX_MESSAGE_LENGTH);
+            $chunk = Utils::substr($message, 0, $maxLength);
             $chunks[] = $chunk;
             $message = substr($message, \strlen($chunk));
         }
@@ -391,6 +401,12 @@ class TelegramBotHandler extends AbstractProcessingHandler
                 $slice = $this->trimPartialHtmlTag(Utils::substr($slice, 0, -1));
                 $sliceOpenTags = $this->updateOpenHtmlTags($slice, $openTags);
                 $suffix = $this->closingHtmlTagsFor($sliceOpenTags);
+            }
+
+            if ($slice === '') {
+                // A tag too long for a chunk can't be kept whole, so split the rest without
+                // tag handling instead of adding the same chunk forever
+                return array_merge($chunks, $this->splitPlainMessage($prefix . $remaining, $maxLength));
             }
 
             $chunks[] = $prefix . $slice . $suffix;

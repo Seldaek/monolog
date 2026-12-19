@@ -20,6 +20,39 @@ use Monolog\Logger;
  */
 class OverflowHandlerTest extends \Monolog\Test\MonologTestCase
 {
+    public function testCloseFlushesTheNestedBufferOnlyOnce(): void
+    {
+        $nested = new TestHandler();
+        $handler = new OverflowHandler(new BufferHandler($nested), [Level::Warning->value => 1]);
+        $logger = new Logger('worker', [$handler]);
+
+        $logger->warning('First warning');
+        $logger->warning('Second warning');
+        $this->assertFalse($nested->hasWarningRecords());
+
+        $logger->close();
+        $this->assertSame(['First warning', 'Second warning'], array_column($nested->getRecords(), 'message'));
+
+        $logger->close();
+        $this->assertCount(2, $nested->getRecords());
+    }
+
+    public function testCloseDiscardsUnsentRecordsAndRestoresThresholds(): void
+    {
+        $nested = new TestHandler();
+        $logger = new Logger('worker', [new OverflowHandler($nested, [Level::Warning->value => 1])]);
+
+        $logger->warning('First job');
+        $logger->close();
+        $logger->warning('Second job, first warning');
+        $this->assertFalse($nested->hasWarningRecords());
+
+        $logger->warning('Second job, second warning');
+        $logger->close();
+        $logger->warning('Third job');
+        $this->assertSame(['Second job, first warning', 'Second job, second warning'], array_column($nested->getRecords(), 'message'));
+    }
+
     public function testResetStartsEachJobWithAnEmptyBufferAndTheOriginalThreshold(): void
     {
         $nested = new TestHandler();

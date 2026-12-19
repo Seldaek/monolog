@@ -74,12 +74,25 @@ class OverflowHandler extends AbstractHandler implements FormattableHandlerInter
     {
         parent::reset();
 
-        $this->buffer = [];
-        $this->thresholdMap = $this->initialThresholdMap;
+        $this->resetBuffer();
 
         if ($this->handler instanceof ResettableInterface) {
             $this->handler->reset();
         }
+    }
+
+    public function close(): void
+    {
+        parent::close();
+
+        $this->resetBuffer();
+        $this->handler->close();
+    }
+
+    private function resetBuffer(): void
+    {
+        $this->buffer = [];
+        $this->thresholdMap = $this->initialThresholdMap;
     }
 
     /**

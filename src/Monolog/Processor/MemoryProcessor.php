@@ -19,23 +19,13 @@ namespace Monolog\Processor;
 abstract class MemoryProcessor implements ProcessorInterface
 {
     /**
-     * @var bool If true, get the real size of memory allocated from system. Else, only the memory used by emalloc() is reported.
-     */
-    protected bool $realUsage;
-
-    /**
-     * @var bool If true, then format memory size to human readable string (MB, KB, B depending on size)
-     */
-    protected bool $useFormatting;
-
-    /**
      * @param bool $realUsage     Set this to true to get the real size of memory allocated from system.
      * @param bool $useFormatting If true, then format memory size to human readable string (MB, KB, B depending on size)
      */
-    public function __construct(bool $realUsage = true, bool $useFormatting = true)
-    {
-        $this->realUsage = $realUsage;
-        $this->useFormatting = $useFormatting;
+    public function __construct(
+        protected bool $realUsage = true,
+        protected bool $useFormatting = true,
+    ) {
     }
 
     /**

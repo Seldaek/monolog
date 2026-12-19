@@ -29,35 +29,17 @@ class LogstashFormatter extends NormalizerFormatter
     protected string $systemName;
 
     /**
-     * @var string an application name for the Logstash log message, used to fill the @type field
-     */
-    protected string $applicationName;
-
-    /**
-     * @var string the key for 'extra' fields from the Monolog record
-     */
-    protected string $extraKey;
-
-    /**
-     * @var string the key for 'context' fields from the Monolog record
-     */
-    protected string $contextKey;
-
-    /**
      * @param string      $applicationName The application that sends the data, used as the "type" field of logstash
      * @param string|null $systemName      The system/machine name, used as the "source" field of logstash, defaults to the hostname of the machine
      * @param string      $extraKey        The key for extra keys inside logstash "fields", defaults to extra
      * @param string      $contextKey      The key for context keys inside logstash "fields", defaults to context
      */
-    public function __construct(string $applicationName, ?string $systemName = null, string $extraKey = 'extra', string $contextKey = 'context')
+    public function __construct(protected string $applicationName, ?string $systemName = null, protected string $extraKey = 'extra', protected string $contextKey = 'context')
     {
         // logstash requires a ISO 8601 format date with optional millisecond precision.
         parent::__construct('Y-m-d\TH:i:s.uP');
 
         $this->systemName = $systemName === null ? (string) gethostname() : $systemName;
-        $this->applicationName = $applicationName;
-        $this->extraKey = $extraKey;
-        $this->contextKey = $contextKey;
     }
 
     /**

@@ -69,4 +69,22 @@ class FluentdFormatterTest extends MonologTestCase
             $formatter->format($record)
         );
     }
+
+    public function testFormatKeepsExceptionDetailsInContextAndExtra()
+    {
+        $record = $this->getRecord(
+            Level::Error,
+            context: ['exception' => new \RuntimeException('bad thing', 7)],
+            extra: ['e' => new \LogicException('x')],
+            datetime: new \DateTimeImmutable("@0")
+        );
+
+        $formatter = new FluentdFormatter();
+        $decoded = json_decode($formatter->format($record), true);
+
+        $this->assertSame('RuntimeException', $decoded[2]['context']['exception']['class']);
+        $this->assertSame('bad thing', $decoded[2]['context']['exception']['message']);
+        $this->assertSame(7, $decoded[2]['context']['exception']['code']);
+        $this->assertSame('LogicException', $decoded[2]['extra']['e']['class']);
+    }
 }

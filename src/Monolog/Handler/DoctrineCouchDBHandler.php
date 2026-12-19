@@ -24,11 +24,8 @@ use Monolog\LogRecord;
  */
 class DoctrineCouchDBHandler extends AbstractProcessingHandler
 {
-    private CouchDBClient $client;
-
-    public function __construct(CouchDBClient $client, int|string|Level $level = Level::Debug, bool $bubble = true)
+    public function __construct(private CouchDBClient $client, int|string|Level $level = Level::Debug, bool $bubble = true)
     {
-        $this->client = $client;
         parent::__construct($level, $bubble);
     }
 

@@ -21,14 +21,10 @@ use Monolog\LogRecord;
  */
 class FlowdockFormatter implements FormatterInterface
 {
-    private string $source;
-
-    private string $sourceEmail;
-
-    public function __construct(string $source, string $sourceEmail)
-    {
-        $this->source = $source;
-        $this->sourceEmail = $sourceEmail;
+    public function __construct(
+        private string $source,
+        private string $sourceEmail,
+    ) {
     }
 
     /**

@@ -166,6 +166,7 @@ class StreamHandler extends AbstractProcessingHandler
             }
             if (!\is_resource($stream)) {
                 $this->stream = null;
+                $this->retrying = false;
 
                 throw new \UnexpectedValueException(sprintf('The stream or file "%s" could not be opened in append mode: '.$this->errorMessage, $url) . Utils::getRecordMessageForException($record));
             }
@@ -201,6 +202,12 @@ class StreamHandler extends AbstractProcessingHandler
 
                 return;
             }
+
+            // do not keep other writers blocked on the lock, nor disable the retry for the next write
+            if ($this->useLocking) {
+                flock($stream, LOCK_UN);
+            }
+            $this->retrying = false;
 
             throw new \UnexpectedValueException('Writing to the log file failed: '.$error . Utils::getRecordMessageForException($record));
         }
@@ -281,6 +288,8 @@ class StreamHandler extends AbstractProcessingHandler
             $status = mkdir($dir, 0777, true);
             restore_error_handler();
             if (false === $status && !is_dir($dir) && strpos((string) $this->errorMessage, 'File exists') === false) {
+                $this->retrying = false;
+
                 throw new \UnexpectedValueException(sprintf('There is no existing directory at "%s" and it could not be created: '.$this->errorMessage, $dir));
             }
         }

@@ -437,7 +437,6 @@
     <TaintedHeader>
       <code><![CDATA[header(sprintf('%s: %s', $header, $content))]]></code>
       <code><![CDATA[header(sprintf('%s: %s', $header, $content))]]></code>
-      <code><![CDATA[header(sprintf('%s: %s', $header, $content))]]></code>
     </TaintedHeader>
   </file>
   <file src="src/Monolog/Handler/FleepHookHandler.php">
@@ -627,7 +626,6 @@
       <code><![CDATA[$level]]></code>
     </ArgumentTypeCoercion>
     <TaintedHeader>
-      <code><![CDATA[mail($to, $subject, $content, $headers, $parameters)]]></code>
       <code><![CDATA[mail($to, $subject, $content, $headers, $parameters)]]></code>
     </TaintedHeader>
   </file>

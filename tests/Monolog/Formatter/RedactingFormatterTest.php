@@ -276,6 +276,24 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertStringContainsString('calling api with [REDACTED]', $output);
     }
 
+    public function testRedactsSecretsWhichTheWrappedFormatterJsonEncodesAndThenHtmlEscapes()
+    {
+        // HtmlFormatter renders objects as json and html-escapes that, so a secret containing both
+        // a character json escapes (" \) and one html escapes (& < >) gets a spelling neither
+        // escaping produces on its own
+        $user = new \stdClass();
+        $user->password = 'pa"ss&word-123';
+
+        $output = (new RedactingFormatter(new HtmlFormatter('Y-m-d')))->format($this->getRecord(context: [
+            'user' => $user,
+            'exception' => new \RuntimeException('login failed for pa"ss&word-123'),
+        ]));
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('word-123', $output);
+        $this->assertSame(2, substr_count($output, '[REDACTED]'));
+    }
+
     public function testRedactsSecretNestedInAnArrayValueAlreadyInterpolatedIntoTheMessage()
     {
         // PsrLogMessageProcessor json-encodes array context into the message, so a

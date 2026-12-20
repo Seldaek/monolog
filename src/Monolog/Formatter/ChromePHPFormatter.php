@@ -21,6 +21,8 @@ use Monolog\LogRecord;
  */
 class ChromePHPFormatter implements FormatterInterface
 {
+    private ?NormalizerFormatter $normalizer = null;
+
     /**
      * Translates Monolog log levels to Wildfire levels.
      *
@@ -53,12 +55,16 @@ class ChromePHPFormatter implements FormatterInterface
             unset($extra['file'], $extra['line']);
         }
 
+        // the handler json_encodes the result, which turns exceptions and other objects without public properties into {}
+        // traces are left out as the handler gives up on a request once its headers pass 3 KB
+        $this->normalizer ??= (new NormalizerFormatter())->setMaxTraceLength(0);
+
         $message = ['message' => $record->message];
         if (\count($record->context) > 0) {
-            $message['context'] = $record->context;
+            $message['context'] = $this->normalizer->normalizeValue($record->context);
         }
         if (\count($extra) > 0) {
-            $message['extra'] = $extra;
+            $message['extra'] = $this->normalizer->normalizeValue($extra);
         }
         if (\count($message) === 1) {
             $message = reset($message);

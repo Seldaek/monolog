@@ -24,6 +24,43 @@ class StreamHandlerTest extends \Monolog\Test\MonologTestCase
     }
 
     /**
+     * @covers Monolog\Handler\StreamHandler::write
+     */
+    public function testFailedDirCreationAfterInodeChangeResetsRetry()
+    {
+        $parent = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'monolog_inode_mkdir_' . getmypid();
+        $dir = $parent . DIRECTORY_SEPARATOR . 'logs';
+        $file = $dir . DIRECTORY_SEPARATOR . 'test.log';
+        mkdir($dir, 0777, true);
+
+        try {
+            $handler = new StreamHandler($file);
+            $handler->handle($this->getRecord());
+
+            // remove the log directory and make it impossible to recreate
+            unlink($file);
+            rmdir($dir);
+            chmod($parent, 0555);
+            if (is_writable($parent)) {
+                $this->markTestSkipped('Cannot make the parent directory read-only');
+            }
+
+            try {
+                $handler->handle($this->getRecord());
+                $this->fail('Expected the failed directory creation to throw');
+            } catch (\UnexpectedValueException $e) {
+                $this->assertStringContainsString('could not be created', $e->getMessage());
+            }
+            $this->assertFalse((new \ReflectionProperty(StreamHandler::class, 'retrying'))->getValue($handler));
+        } finally {
+            @chmod($parent, 0777);
+            @unlink($file);
+            @rmdir($dir);
+            @rmdir($parent);
+        }
+    }
+
+    /**
      * @covers Monolog\Handler\StreamHandler::__construct
      * @covers Monolog\Handler\StreamHandler::write
      */
@@ -266,6 +303,85 @@ STRING;
         self::expectExceptionMessage('Writing to the log file failed: Write of 378 bytes failed with errno=32 Broken pipe
 The exception occurred while attempting to log: test');
         $handler->handle($this->getRecord());
+    }
+
+    /**
+     * @covers Monolog\Handler\StreamHandler::write
+     */
+    public function testFailedWriteReleasesLockAndResetsRetry()
+    {
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'monolog_failed_write_lock_' . getmypid();
+        file_put_contents($file, "existing\n");
+
+        try {
+            // a read-only handle makes every fwrite() fail
+            $handler = new class ($file, Level::Debug, true, null, true, 'r') extends StreamHandler {
+                public int $writes = 0;
+
+                protected function streamWrite($stream, \Monolog\LogRecord $record): void
+                {
+                    $this->writes++;
+                    parent::streamWrite($stream, $record);
+                }
+            };
+            try {
+                $handler->handle($this->getRecord());
+                $this->fail('Expected the failed write to throw');
+            } catch (\UnexpectedValueException $e) {
+                $this->assertStringContainsString('Writing to the log file failed', $e->getMessage());
+            }
+            // the first attempt and one retry on a reopened stream
+            $this->assertSame(2, $handler->writes);
+
+            // the exception must not leave the file locked for other writers
+            $other = fopen($file, 'r');
+            $this->assertTrue(flock($other, LOCK_EX | LOCK_NB), 'The log file is still locked after the write failed');
+            flock($other, LOCK_UN);
+            fclose($other);
+
+            // the next failure must get its own reopen-and-retry attempt
+            try {
+                $handler->handle($this->getRecord());
+                $this->fail('Expected the failed write to throw');
+            } catch (\UnexpectedValueException $e) {
+                $this->assertStringContainsString('Writing to the log file failed', $e->getMessage());
+            }
+            $this->assertSame(4, $handler->writes);
+            $this->assertFalse((new \ReflectionProperty(StreamHandler::class, 'retrying'))->getValue($handler));
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * @covers Monolog\Handler\StreamHandler::write
+     */
+    public function testFailedReopenAfterInodeChangeResetsRetry()
+    {
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'monolog_inode_reopen_' . getmypid();
+        $file = $dir . DIRECTORY_SEPARATOR . 'test.log';
+        mkdir($dir);
+
+        try {
+            $handler = new StreamHandler($file);
+            $handler->handle($this->getRecord());
+
+            // replace the log file by a directory so that the reopen fails
+            unlink($file);
+            mkdir($file);
+
+            try {
+                $handler->handle($this->getRecord());
+                $this->fail('Expected the failed reopen to throw');
+            } catch (\UnexpectedValueException $e) {
+                $this->assertStringContainsString('could not be opened', $e->getMessage());
+            }
+            $this->assertFalse((new \ReflectionProperty(StreamHandler::class, 'retrying'))->getValue($handler));
+        } finally {
+            @rmdir($file);
+            @unlink($file);
+            @rmdir($dir);
+        }
     }
 
     /**

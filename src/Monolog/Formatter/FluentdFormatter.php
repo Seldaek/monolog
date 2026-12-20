@@ -44,6 +44,8 @@ class FluentdFormatter implements FormatterInterface
 
     protected bool $useRfc5424Level = false;
 
+    private ?NormalizerFormatter $normalizer = null;
+
     public function __construct(bool $levelTag = false)
     {
         $this->levelTag = $levelTag;
@@ -77,8 +79,8 @@ class FluentdFormatter implements FormatterInterface
 
         $message = [
             'message' => $record->message,
-            'context' => $record->context,
-            'extra' => $record->extra,
+            'context' => $this->normalizeThrowables($record->context),
+            'extra' => $this->normalizeThrowables($record->extra),
         ];
 
         if (!$this->levelTag) {
@@ -87,6 +89,24 @@ class FluentdFormatter implements FormatterInterface
         }
 
         return Utils::jsonEncode([$tag, $record->datetime->getTimestamp(), $message]);
+    }
+
+    /**
+     * Throwables have no public properties, so json_encode would write them as an empty object.
+     *
+     * @param array<mixed> $data
+     * @return array<mixed>
+     */
+    private function normalizeThrowables(array $data): array
+    {
+        array_walk_recursive($data, function (mixed &$value): void {
+            if ($value instanceof \Throwable) {
+                $this->normalizer ??= new NormalizerFormatter();
+                $value = $this->normalizer->normalizeValue($value);
+            }
+        });
+
+        return $data;
     }
 
     public function formatBatch(array $records): string

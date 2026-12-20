@@ -264,7 +264,8 @@ final class RedactingFormatter implements WrappingFormatterInterface
         }
 
         // every spelling the wrapped formatter can produce has to be looked for: json-escaped with or
-        // without unicode/slash escaping, html-escaped, and with line breaks turned into spaces
+        // without unicode/slash escaping, html-escaped (on its own, or on top of the json HtmlFormatter
+        // renders arrays and objects as), and with line breaks turned into spaces
         $escapedSecrets = [];
         foreach ($secrets as $secret) {
             $spellings = [
@@ -272,7 +273,9 @@ final class RedactingFormatter implements WrappingFormatterInterface
                 str_replace(["\r\n", "\r", "\n"], ' ', $secret),
             ];
             foreach ([0, JSON_UNESCAPED_UNICODE, JSON_UNESCAPED_SLASHES, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES] as $flags) {
-                $spellings[] = substr(Utils::jsonEncode($secret, (Utils::DEFAULT_JSON_FLAGS & ~(JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) | $flags, true), 1, -1);
+                $json = substr(Utils::jsonEncode($secret, (Utils::DEFAULT_JSON_FLAGS & ~(JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) | $flags, true), 1, -1);
+                $spellings[] = $json;
+                $spellings[] = htmlspecialchars($json, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
             }
             foreach ($spellings as $escaped) {
                 if ($escaped !== $secret && $escaped !== '') {

@@ -233,7 +233,15 @@ class LineFormatter extends NormalizerFormatter
      */
     public function stringify($value): string
     {
-        return $this->replaceNewlines($this->convertToString($value));
+        $str = $this->convertToString($value);
+
+        // only json encoded values hold escaped line breaks to unpack, a plain string
+        // such as C:\new\file must keep its backslashes when line breaks are allowed
+        if ($this->allowInlineLineBreaks && \is_string($value)) {
+            return $str;
+        }
+
+        return $this->replaceNewlines($str);
     }
 
     protected function normalizeException(\Throwable $e, int $depth = 0): string

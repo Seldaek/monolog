@@ -217,6 +217,30 @@ class LineFormatterTest extends MonologTestCase
         self::assertSame('[{"first":"multi-dimensional'."\n".'arrays"},{"second":"foo'."\n".'bar\\\\name-with-n"}]', $formatter->stringify([["first" => "multi-dimensional\narrays"], ["second" => "foo\nbar\\name-with-n"]]));
     }
 
+    public function testInlineLineBreaksKeepBackslashesOfPlainStrings()
+    {
+        $formatter = new LineFormatter("%message% %context.path%\n", 'Y-m-d');
+        $formatter->allowInlineLineBreaks();
+
+        $message = $formatter->format($this->getRecord(message: '[disk] cannot open C:\new\readme.txt', context: ['path' => '{C:\new\readme.txt}']));
+
+        self::assertSame('[disk] cannot open C:\new\readme.txt {C:\new\readme.txt}'."\n", $message);
+        self::assertSame('C:\new', $formatter->stringify('C:\new'));
+        self::assertSame('[C:\new]', $formatter->stringify('[C:\new]'));
+        // a scalar that looks like encoded json is kept as written too
+        self::assertSame('{"a":"x\\ny"}', $formatter->stringify('{"a":"x\\ny"}'));
+    }
+
+    public function testInlineLineBreaksKeepBackslashesInExceptionMessage()
+    {
+        $formatter = new LineFormatter('%context.exception%', 'Y-m-d');
+        $formatter->allowInlineLineBreaks();
+
+        $message = $formatter->format($this->getRecord(context: ['exception' => new \RuntimeException('a\nb C:\new')]));
+
+        self::assertStringContainsString('a\nb C:\new at ', $message);
+    }
+
     public function testDefFormatWithExceptionAndStacktraceParserFull()
     {
         $formatter = new LineFormatter(null, 'Y-m-d');

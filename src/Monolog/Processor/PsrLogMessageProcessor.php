@@ -65,6 +65,9 @@ class PsrLogMessageProcessor implements ProcessorInterface
                 } else {
                     $replacements[$placeholder] = $val->format($this->dateFormat ?? static::SIMPLE_DATE);
                 }
+            } elseif (\is_float($val) && !is_finite($val)) {
+                // write them the way NormalizerFormatter does, casting NAN to string warns on PHP 8.6
+                $replacements[$placeholder] = is_nan($val) ? 'NaN' : ($val > 0 ? '' : '-') . 'INF';
             } elseif (null === $val || \is_scalar($val) || (\is_object($val) && method_exists($val, "__toString"))) {
                 $replacements[$placeholder] = $val;
             } elseif ($val instanceof \UnitEnum) {

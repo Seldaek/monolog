@@ -128,7 +128,8 @@ class WildfireFormatter extends NormalizerFormatter
      */
     protected function normalize(mixed $data, int $depth = 0): mixed
     {
-        if (\is_object($data) && !$data instanceof \DateTimeInterface) {
+        // Throwable has no public properties, so json_encode would write {}
+        if (\is_object($data) && !$data instanceof \DateTimeInterface && !$data instanceof \Throwable) {
             return $data;
         }
 

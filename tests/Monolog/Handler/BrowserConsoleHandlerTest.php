@@ -118,6 +118,35 @@ EOF;
         $this->assertEquals($expected, $this->generateScript());
     }
 
+    public function testContextExceptionIsNotEmpty()
+    {
+        $handler = new BrowserConsoleHandler();
+        $handler->setFormatter($this->getIdentityFormatter());
+
+        $handler->handle($this->getRecord(Level::Error, 'test', ['exception' => new \RuntimeException('Something broke', 42)]));
+
+        $script = $this->generateScript();
+
+        $this->assertStringNotContainsString('"exception", {})', $script);
+        $this->assertStringContainsString('"class":"RuntimeException"', $script);
+        $this->assertStringContainsString('"message":"Something broke"', $script);
+        $this->assertStringContainsString('"code":42', $script);
+    }
+
+    public function testContextNonScalarValuesAreNormalized()
+    {
+        $handler = new BrowserConsoleHandler();
+        $handler->setFormatter($this->getIdentityFormatter());
+
+        $handler->handle($this->getRecord(Level::Error, 'test', ['n' => NAN, 'd' => new \DateTimeImmutable('2020-01-01 00:00:00 UTC')], extra: ['e' => new \LogicException('extra')]));
+
+        $script = $this->generateScript();
+
+        $this->assertStringContainsString('"n", "NaN")', $script);
+        $this->assertStringContainsString('"d", "2020-01-01T00:00:00+00:00")', $script);
+        $this->assertStringContainsString('"class":"LogicException"', $script);
+    }
+
     public function testConcurrentHandlers()
     {
         $handler1 = new BrowserConsoleHandler();

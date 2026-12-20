@@ -13,6 +13,7 @@ namespace Monolog\Handler;
 
 use Monolog\Formatter\FormatterInterface;
 use Monolog\Formatter\LineFormatter;
+use Monolog\Formatter\NormalizerFormatter;
 use Monolog\Utils;
 use Monolog\LogRecord;
 use Monolog\Level;
@@ -261,8 +262,10 @@ class BrowserConsoleHandler extends AbstractProcessingHandler
             return $script;
         }
         $script[] = self::call('log', self::quote('%c%s'), self::quote('font-weight: bold'), self::quote($title));
+        // json_encode turns exceptions into {} and mangles NaN, resources and DateTime
+        $normalizer = new NormalizerFormatter();
         foreach ($dict as $key => $value) {
-            $script[] = self::call('log', self::quote('%s: %o'), self::quote((string) $key), self::encode($value));
+            $script[] = self::call('log', self::quote('%s: %o'), self::quote((string) $key), self::encode($normalizer->normalizeValue($value)));
         }
 
         return $script;

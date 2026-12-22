@@ -13,6 +13,7 @@ namespace Monolog\Handler;
 
 use DateTimeZone;
 use InvalidArgumentException;
+use Monolog\Handler\Stream\ErrorCapture;
 use Monolog\Level;
 use Monolog\Utils;
 use Monolog\LogRecord;
@@ -159,22 +160,20 @@ class RotatingFileHandler extends StreamHandler
             if (is_writable($file)) {
                 // suppress errors here as unlink() might fail if two processes
                 // are cleaning up/rotating at the same time
-                set_error_handler(function (int $errno, string $errstr, string $errfile, int $errline): bool {
-                    return true;
-                });
-                unlink($file);
+                (new ErrorCapture())->run(static function () use ($file, $basePath) {
+                    unlink($file);
 
-                $dir = self::normalizeDirectorySeparators(dirname($file));
-                while ($dir !== $basePath) {
-                    $entries = scandir($dir);
-                    if ($entries === false || \count(array_diff($entries, ['.', '..'])) > 0) {
-                        break;
+                    $dir = self::normalizeDirectorySeparators(\dirname($file));
+                    while ($dir !== $basePath) {
+                        $entries = scandir($dir);
+                        if ($entries === false || \count(array_diff($entries, ['.', '..'])) > 0) {
+                            break;
+                        }
+
+                        rmdir($dir);
+                        $dir = self::normalizeDirectorySeparators(\dirname($dir));
                     }
-
-                    rmdir($dir);
-                    $dir = self::normalizeDirectorySeparators(dirname($dir));
-                }
-                restore_error_handler();
+                });
             }
         }
     }

@@ -171,7 +171,7 @@ STRING;
 
         $this->expectExceptionMessage(($majorVersion >= 8) ? $php8xMessage : $php7xMessage);
 
-        $handler = new StreamHandler('bogus://url');
+        $handler = new StreamHandler('bogus://url', filePermission: 0644);
         $record = $this->getRecord(
             context: ['foo' => 'bar'],
             extra: [1, 2, 3],

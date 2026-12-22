@@ -158,7 +158,7 @@ class StreamHandler extends AbstractProcessingHandler
 
             try {
                 $stream = fopen($url, $this->fileOpenMode);
-                if ($this->filePermission !== null) {
+                if ($this->filePermission !== null && $stream !== false) {
                     @chmod($url, $this->filePermission);
                 }
             } finally {

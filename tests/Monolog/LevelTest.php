@@ -47,4 +47,14 @@ class LevelTest extends TestCase
 
         Level::fromRFC5424Level(8);
     }
+
+    public function testFromNameRejectsUnknownName(): void
+    {
+        $this->assertSame(Level::Warning, Level::fromName('warning'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Level "warn" is not defined, use one of: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY');
+
+        Level::fromName('warn');
+    }
 }

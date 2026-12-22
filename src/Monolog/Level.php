@@ -89,6 +89,7 @@ enum Level: int
     /**
      * @param  value-of<self::NAMES>|LogLevel::*|'Debug'|'Info'|'Notice'|'Warning'|'Error'|'Critical'|'Alert'|'Emergency' $name
      * @return static
+     * @throws \InvalidArgumentException If level name is not defined
      */
     public static function fromName(string $name): self
     {
@@ -101,6 +102,7 @@ enum Level: int
             'critical' => self::Critical,
             'alert' => self::Alert,
             'emergency' => self::Emergency,
+            default => throw new \InvalidArgumentException('Level "'.$name.'" is not defined, use one of: '.implode(', ', self::NAMES)),
         };
     }
 

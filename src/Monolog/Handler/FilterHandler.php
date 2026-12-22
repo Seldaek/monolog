@@ -195,8 +195,8 @@ class FilterHandler extends Handler implements ProcessableHandlerInterface, Rese
     {
         $this->resetProcessors();
 
-        if ($this->getHandler() instanceof ResettableInterface) {
-            $this->getHandler()->reset();
+        if ($this->handler instanceof ResettableInterface) {
+            $this->handler->reset();
         }
     }
 }

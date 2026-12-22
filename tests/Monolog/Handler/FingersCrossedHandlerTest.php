@@ -280,4 +280,28 @@ class FingersCrossedHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertTrue($test->hasInfoRecords());
         $this->assertTrue($test->hasNoticeRecords());
     }
+
+    /**
+     * @covers Monolog\Handler\FingersCrossedHandler::reset
+     */
+    public function testResetKeepsUnusedFactoryLazy()
+    {
+        $test = new TestHandler();
+        $records = [];
+        $handler = new FingersCrossedHandler(function ($record) use ($test, &$records) {
+            $records[] = $record;
+
+            return $test;
+        }, Level::Error);
+
+        $handler->handle($this->getRecord(Level::Debug));
+        $handler->reset();
+        $this->assertSame([], $records);
+
+        $record = $this->getRecord(Level::Error);
+        $handler->handle($record);
+        $this->assertSame([$record], $records);
+        $handler->reset();
+        $this->assertSame([], $test->getRecords());
+    }
 }

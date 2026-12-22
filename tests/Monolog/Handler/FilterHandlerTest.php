@@ -227,4 +227,28 @@ class FilterHandlerTest extends \Monolog\Test\MonologTestCase
 
         $this->assertSame([], $test->getRecords());
     }
+
+    /**
+     * @covers Monolog\Handler\FilterHandler::reset
+     */
+    public function testResetKeepsUnusedFactoryLazy()
+    {
+        $test = new TestHandler();
+        $records = [];
+        $handler = new FilterHandler(function ($record) use ($test, &$records) {
+            $records[] = $record;
+
+            return $test;
+        }, Level::Error);
+
+        $handler->handle($this->getRecord(Level::Debug));
+        $handler->reset();
+        $this->assertSame([], $records);
+
+        $record = $this->getRecord(Level::Error);
+        $handler->handle($record);
+        $this->assertSame([$record], $records);
+        $handler->reset();
+        $this->assertSame([], $test->getRecords());
+    }
 }

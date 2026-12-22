@@ -11,6 +11,7 @@
 
 namespace Monolog\Handler;
 
+use Monolog\Handler\Stream\ErrorCapture;
 use Monolog\Level;
 use Monolog\Utils;
 use Monolog\LogRecord;
@@ -31,7 +32,6 @@ class StreamHandler extends AbstractProcessingHandler
     /** @var resource|null */
     protected $stream;
     protected string|null $url = null;
-    private string|null $errorMessage = null;
     protected int|null $filePermission;
     protected bool $useLocking;
     protected string $fileOpenMode;
@@ -149,25 +149,19 @@ class StreamHandler extends AbstractProcessingHandler
                 throw new \LogicException('Missing stream url, the stream can not be opened. This may be caused by a premature call to close().' . Utils::getRecordMessageForException($record));
             }
             $this->createDir($url);
-            $this->errorMessage = null;
-            // forwarding to $this->customErrorHandler using a closure to make the
-            // private method accessible, see https://github.com/Seldaek/monolog/issues/1866
-            set_error_handler(function (int $code, string $msg) {
-                return $this->customErrorHandler($msg);
-            });
-
-            try {
+            $error = new ErrorCapture();
+            $stream = $error->run(function () use ($url) {
                 $stream = fopen($url, $this->fileOpenMode);
                 if ($this->filePermission !== null) {
                     @chmod($url, $this->filePermission);
                 }
-            } finally {
-                restore_error_handler();
-            }
+
+                return $stream;
+            });
             if (!\is_resource($stream)) {
                 $this->stream = null;
 
-                throw new \UnexpectedValueException(sprintf('The stream or file "%s" could not be opened in append mode: '.$this->errorMessage, $url) . Utils::getRecordMessageForException($record));
+                throw new \UnexpectedValueException(\sprintf('The stream or file "%s" could not be opened in append mode: %s', $url, (string) $error->message) . Utils::getRecordMessageForException($record));
             }
             stream_set_chunk_size($stream, $this->streamChunkSize);
             $this->stream = $stream;
@@ -180,19 +174,11 @@ class StreamHandler extends AbstractProcessingHandler
             flock($stream, LOCK_EX);
         }
 
-        $this->errorMessage = null;
-        // forwarding to $this->customErrorHandler using a closure to make the
-        // private method accessible, see https://github.com/Seldaek/monolog/issues/1866
-        set_error_handler(function (int $code, string $msg) {
-            return $this->customErrorHandler($msg);
-        });
-        try {
+        $error = new ErrorCapture();
+        $error->run(function () use ($stream, $record) {
             $this->streamWrite($stream, $record);
-        } finally {
-            restore_error_handler();
-        }
-        if ($this->errorMessage !== null) {
-            $error = $this->errorMessage;
+        });
+        if ($error->message !== null) {
             // close the resource if possible to reopen it, and retry the failed write
             if (!$this->retrying && $this->url !== null && $this->url !== 'php://memory') {
                 $this->retrying = true;
@@ -202,7 +188,7 @@ class StreamHandler extends AbstractProcessingHandler
                 return;
             }
 
-            throw new \UnexpectedValueException('Writing to the log file failed: '.$error . Utils::getRecordMessageForException($record));
+            throw new \UnexpectedValueException('Writing to the log file failed: '.$error->message . Utils::getRecordMessageForException($record));
         }
 
         $this->retrying = false;
@@ -225,7 +211,7 @@ class StreamHandler extends AbstractProcessingHandler
         while ($written < $length) {
             $result = fwrite($stream, substr($data, $written));
             if ($result === false) {
-                // write failed, let the customErrorHandler/errorMessage logic in write() report and retry it
+                // let write() report and retry the failed write
                 break;
             }
             if ($result === 0) {
@@ -237,16 +223,6 @@ class StreamHandler extends AbstractProcessingHandler
             }
             $written += $result;
         }
-    }
-
-    /**
-     * @return true
-     */
-    private function customErrorHandler(string $msg): bool
-    {
-        $this->errorMessage = preg_replace('{^(fopen|mkdir|fwrite)\(.*?\): }', '', $msg);
-
-        return true;
     }
 
     private function getDirFromStream(string $stream): ?string
@@ -272,16 +248,10 @@ class StreamHandler extends AbstractProcessingHandler
 
         $dir = $this->getDirFromStream($url);
         if (null !== $dir && !is_dir($dir)) {
-            $this->errorMessage = null;
-            // forwarding to $this->customErrorHandler using a closure to make the
-            // private method accessible, see https://github.com/Seldaek/monolog/issues/1866
-            set_error_handler(function (int $code, string $msg) {
-                return $this->customErrorHandler($msg);
-            });
-            $status = mkdir($dir, 0777, true);
-            restore_error_handler();
-            if (false === $status && !is_dir($dir) && strpos((string) $this->errorMessage, 'File exists') === false) {
-                throw new \UnexpectedValueException(sprintf('There is no existing directory at "%s" and it could not be created: '.$this->errorMessage, $dir));
+            $error = new ErrorCapture();
+            $status = $error->run(static fn () => mkdir($dir, 0777, true));
+            if (false === $status && !is_dir($dir) && strpos((string) $error->message, 'File exists') === false) {
+                throw new \UnexpectedValueException(\sprintf('There is no existing directory at "%s" and it could not be created: %s', $dir, (string) $error->message));
             }
         }
         $this->dirCreated = true;

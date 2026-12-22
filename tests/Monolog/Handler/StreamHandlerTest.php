@@ -214,6 +214,68 @@ STRING;
     /**
      * @covers Monolog\Handler\StreamHandler::write
      */
+    public function testWarningFromAnotherFiberDoesNotTriggerRetry(): void
+    {
+        $handler = $this->getMockBuilder(StreamHandler::class)
+            ->onlyMethods(['streamWrite'])
+            ->setConstructorArgs([__DIR__.'/test.log'])
+            ->getMock();
+        $handler->expects($this->once())->method('streamWrite')->willReturnCallback(static function () {
+            (new \Fiber(trigger_error(...)))->start('unrelated warning', E_USER_WARNING);
+        });
+
+        $warnings = [];
+        set_error_handler(static function ($code, $message) use (&$warnings) {
+            $warnings[] = $message;
+        });
+
+        try {
+            $handler->handle($this->getRecord());
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame(['unrelated warning'], $warnings);
+    }
+
+    /**
+     * @covers Monolog\Handler\StreamHandler::write
+     */
+    public function testOverlappingWritesReportTheirOwnErrors(): void
+    {
+        $handler = $this->getMockBuilder(StreamHandler::class)
+            ->onlyMethods(['streamWrite'])
+            ->setConstructorArgs(['php://memory'])
+            ->getMock();
+        $handler->method('streamWrite')->willReturnCallback(static function ($stream, $record) {
+            \Fiber::suspend();
+            trigger_error('fwrite(): '.$record->message, E_USER_WARNING);
+            \Fiber::suspend();
+        });
+
+        $write = function ($message) use ($handler) {
+            try {
+                $handler->handle($this->getRecord(message: $message));
+            } catch (\UnexpectedValueException $e) {
+                return $e->getMessage();
+            }
+        };
+        $first = new \Fiber($write);
+        $second = new \Fiber($write);
+        $first->start('first');
+        $second->start('second');
+        $first->resume();
+        $second->resume();
+        $first->resume();
+        $second->resume();
+
+        self::assertStringStartsWith('Writing to the log file failed: first', $first->getReturn());
+        self::assertStringStartsWith('Writing to the log file failed: second', $second->getReturn());
+    }
+
+    /**
+     * @covers Monolog\Handler\StreamHandler::write
+     */
     public function testWriteErrorDuringWriteRetriesWithClose()
     {
         $handler = $this->getMockBuilder(StreamHandler::class)

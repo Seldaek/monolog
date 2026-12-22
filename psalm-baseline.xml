@@ -763,12 +763,6 @@
     <PossiblyNullReference>
       <code><![CDATA[isFile]]></code>
     </PossiblyNullReference>
-    <UnusedClosureParam>
-      <code><![CDATA[$errfile]]></code>
-      <code><![CDATA[$errline]]></code>
-      <code><![CDATA[$errno]]></code>
-      <code><![CDATA[$errstr]]></code>
-    </UnusedClosureParam>
   </file>
   <file src="src/Monolog/Handler/SendGridHandler.php">
     <ArgumentTypeCoercion>
@@ -871,9 +865,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$level]]></code>
     </ArgumentTypeCoercion>
-    <InvalidLiteralArgument>
-      <code><![CDATA[(string) $this->errorMessage]]></code>
-    </InvalidLiteralArgument>
     <InvalidPropertyAssignmentValue>
       <code><![CDATA[$this->stream]]></code>
     </InvalidPropertyAssignmentValue>
@@ -885,16 +876,6 @@
       <code><![CDATA[$this->streamChunkSize]]></code>
       <code><![CDATA[$this->streamChunkSize]]></code>
     </MixedAssignment>
-    <NoValue>
-      <code><![CDATA[$error]]></code>
-    </NoValue>
-    <NullOperand>
-      <code><![CDATA[$this->errorMessage]]></code>
-      <code><![CDATA[$this->errorMessage]]></code>
-    </NullOperand>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$this->errorMessage !== null]]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="src/Monolog/Handler/SymfonyMailerHandler.php">
     <ArgumentTypeCoercion>

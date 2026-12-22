@@ -416,16 +416,6 @@
       <code><![CDATA[$level]]></code>
     </ArgumentTypeCoercion>
   </file>
-  <file src="src/Monolog/Handler/FilterHandler.php">
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[reset]]></code>
-    </UndefinedInterfaceMethod>
-  </file>
-  <file src="src/Monolog/Handler/FingersCrossedHandler.php">
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[reset]]></code>
-    </UndefinedInterfaceMethod>
-  </file>
   <file src="src/Monolog/Handler/FirePHPHandler.php">
     <MixedArgument>
       <code><![CDATA[$record->formatted]]></code>

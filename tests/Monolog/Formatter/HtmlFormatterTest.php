@@ -43,4 +43,18 @@ class HtmlFormatterTest extends \Monolog\Test\MonologTestCase
         $this->assertStringContainsString('<pre>NaN</pre>', $output);
         $this->assertStringContainsString('<pre>-INF</pre>', $output);
     }
+
+    public function testFormatsBooleansAndNullAsWords()
+    {
+        $formatter = new HtmlFormatter('Y-m-d');
+
+        $output = $formatter->format($this->getRecord(
+            context: ['captured' => false, 'coupon' => null],
+            extra: ['refunded' => true],
+        ));
+
+        $this->assertStringContainsString('<pre>false</pre>', $output);
+        $this->assertStringContainsString('<pre>null</pre>', $output);
+        $this->assertStringContainsString('<pre>true</pre>', $output);
+    }
 }

@@ -131,7 +131,8 @@ class HtmlFormatter extends NormalizerFormatter
      */
     protected function convertToString($data): string
     {
-        if (null === $data || \is_scalar($data)) {
+        // Booleans and null are json encoded below, casting them to string would give "1" or an empty string
+        if (\is_scalar($data) && !\is_bool($data)) {
             // Write NAN the way NormalizerFormatter does (casting NAN to string warns on PHP 8.6)
             if (\is_float($data) && is_nan($data)) {
                 return 'NaN';

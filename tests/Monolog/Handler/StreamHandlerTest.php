@@ -373,9 +373,22 @@ The exception occurred while attempting to log: test');
         $handler->setFormatter($this->getIdentityFormatter());
         $handler->handle($this->getRecord(Level::Warning, 'test1'));
         @unlink($filename);
+        // the inode check is throttled to once per second, so the window has to pass before the next write re-checks it
+        usleep(1_100_000);
         $handler->handle($this->getRecord(Level::Warning, 'test2'));
         $data = @file_get_contents($filename);
         $this->assertEquals('test2', $data);
+    }
+
+    public function testDoesNotReopenFileWithinThrottleWindow()
+    {
+        $filename = __DIR__ . '/test.log';
+        $handler = new StreamHandler($filename);
+        $handler->setFormatter($this->getIdentityFormatter());
+        $handler->handle($this->getRecord(Level::Warning, 'test1'));
+        @unlink($filename);
+        $handler->handle($this->getRecord(Level::Warning, 'test2'));
+        $this->assertFileDoesNotExist($filename);
     }
 
     public function testNonBlockingStreamDoesNotTruncateWrites(): void

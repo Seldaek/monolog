@@ -146,6 +146,17 @@ class FilterHandler extends Handler implements ProcessableHandlerInterface, Rese
     }
 
     /**
+     * @inheritDoc
+     */
+    public function close(): void
+    {
+        // a handler factory that was never called has nothing to close
+        if ($this->handler instanceof HandlerInterface) {
+            $this->handler->close();
+        }
+    }
+
+    /**
      * Return the nested handler
      *
      * If the handler was provided as a factory, this will trigger the handler's instantiation.

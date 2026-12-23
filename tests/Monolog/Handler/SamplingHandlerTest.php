@@ -11,11 +11,45 @@
 
 namespace Monolog\Handler;
 
+use Monolog\Level;
+
 /**
  * @covers Monolog\Handler\SamplingHandler::handle
  */
 class SamplingHandlerTest extends \Monolog\Test\MonologTestCase
 {
+    /**
+     * @covers Monolog\Handler\SamplingHandler::close
+     */
+    public function testCloseClosesTheNestedHandler()
+    {
+        $test = new TestHandler();
+        $handler = new SamplingHandler(new BufferHandler($test), 1);
+        $handler->handle($this->getRecord(Level::Info));
+        $this->assertFalse($test->hasInfoRecords());
+
+        $handler->close();
+
+        $this->assertTrue($test->hasInfoRecords());
+    }
+
+    /**
+     * @covers Monolog\Handler\SamplingHandler::close
+     */
+    public function testCloseDoesNotCreateTheNestedHandlerFromAFactory()
+    {
+        $created = 0;
+        $handler = new SamplingHandler(function () use (&$created) {
+            $created++;
+
+            return new TestHandler();
+        }, 1);
+
+        $handler->close();
+
+        $this->assertSame(0, $created);
+    }
+
     public function testHandle()
     {
         $testHandler = new TestHandler();

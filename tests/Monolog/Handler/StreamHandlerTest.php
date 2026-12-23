@@ -372,9 +372,9 @@ The exception occurred while attempting to log: test');
         $handler = new StreamHandler($filename);
         $handler->setFormatter($this->getIdentityFormatter());
         $handler->handle($this->getRecord(Level::Warning, 'test1'));
+        // the inode check is throttled to once per second, so put the last check past the window
+        $this->setLastInodeCheck($handler, microtime(true) - 2.0);
         @unlink($filename);
-        // the inode check is throttled to once per second, so the window has to pass before the next write re-checks it
-        usleep(1_100_000);
         $handler->handle($this->getRecord(Level::Warning, 'test2'));
         $data = @file_get_contents($filename);
         $this->assertEquals('test2', $data);
@@ -386,9 +386,21 @@ The exception occurred while attempting to log: test');
         $handler = new StreamHandler($filename);
         $handler->setFormatter($this->getIdentityFormatter());
         $handler->handle($this->getRecord(Level::Warning, 'test1'));
+        // keep the second write inside the window however slow the machine is: the last
+        // check is in the future, so the elapsed time can never reach the window
+        $this->setLastInodeCheck($handler, microtime(true) + 60.0);
         @unlink($filename);
         $handler->handle($this->getRecord(Level::Warning, 'test2'));
         $this->assertFileDoesNotExist($filename);
+    }
+
+    /**
+     * Moves the throttled inode check without waiting for the wall clock.
+     */
+    private function setLastInodeCheck(StreamHandler $handler, float $time): void
+    {
+        $property = new \ReflectionProperty(StreamHandler::class, 'lastInodeCheck');
+        $property->setValue($handler, $time);
     }
 
     public function testNonBlockingStreamDoesNotTruncateWrites(): void

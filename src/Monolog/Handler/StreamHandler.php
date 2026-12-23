@@ -41,6 +41,11 @@ class StreamHandler extends AbstractProcessingHandler
     private int|null $inodeUrl = null;
 
     /**
+     * Time of the last inode check, used to throttle the check to once per second.
+     */
+    private float $lastInodeCheck = 0.0;
+
+    /**
      * @param resource|string $stream         If a missing path can't be created, an UnexpectedValueException will be thrown on first write
      * @param int|null        $filePermission Optional file permissions (default (0644) are only for owner read/write)
      * @param bool            $useLocking     Try to lock log file before doing any writes
@@ -172,6 +177,7 @@ class StreamHandler extends AbstractProcessingHandler
             stream_set_chunk_size($stream, $this->streamChunkSize);
             $this->stream = $stream;
             $this->inodeUrl = $this->getInodeFromUrl();
+            $this->lastInodeCheck = microtime(true);
         }
 
         $stream = $this->stream;
@@ -300,7 +306,22 @@ class StreamHandler extends AbstractProcessingHandler
 
     private function hasUrlInodeWasChanged(): bool
     {
-        if ($this->inodeUrl === null || $this->retrying || $this->inodeUrl === $this->getInodeFromUrl()) {
+        if ($this->inodeUrl === null || $this->retrying) {
+            return false;
+        }
+
+        // Statting the path on every record costs a stat() call per record, and on a
+        // network filesystem that is a round trip: it also defeats PHP's stat cache as
+        // soon as the application stats another file in between. Checking once per
+        // second still notices a rotated file, at the cost of up to a second of writes
+        // going to the rotated file.
+        $now = microtime(true);
+        if ($now - $this->lastInodeCheck < 1.0) {
+            return false;
+        }
+        $this->lastInodeCheck = $now;
+
+        if ($this->inodeUrl === $this->getInodeFromUrl()) {
             return false;
         }
 

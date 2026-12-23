@@ -196,6 +196,32 @@ class DeduplicationHandlerTest extends \Monolog\Test\MonologTestCase
         }
     }
 
+    public function testTwoHandlersWithDefaultStoreDoNotSuppressEachOther()
+    {
+        $mail = new TestHandler();
+        $chat = new TestHandler();
+        $handlers = [new DeduplicationHandler($mail), new DeduplicationHandler($chat)];
+        $stores = array_map(
+            fn ($handler) => (new \ReflectionProperty($handler, 'deduplicationStore'))->getValue($handler),
+            $handlers
+        );
+
+        try {
+            $this->assertNotSame($stores[0], $stores[1]);
+            array_map(fn ($store) => @unlink($store), $stores);
+
+            foreach ($handlers as $handler) {
+                $handler->handle($this->getRecord(Level::Error));
+                $handler->flush();
+            }
+
+            $this->assertTrue($mail->hasErrorRecords());
+            $this->assertTrue($chat->hasErrorRecords());
+        } finally {
+            array_map(fn ($store) => @unlink($store), $stores);
+        }
+    }
+
     public static function tearDownAfterClass(): void
     {
         @unlink(sys_get_temp_dir().'/monolog_dedup.log');

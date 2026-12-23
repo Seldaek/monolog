@@ -91,7 +91,7 @@ class StreamHandler extends AbstractProcessingHandler
 
         // auto-close on reset to make sure we periodically close the file in long running processes
         // as long as they correctly call reset() between jobs
-        if ($this->url !== null && $this->url !== 'php://memory') {
+        if ($this->url !== null && !$this->losesContentOnClose($this->url)) {
             $this->close();
         }
     }
@@ -194,7 +194,7 @@ class StreamHandler extends AbstractProcessingHandler
         if ($this->errorMessage !== null) {
             $error = $this->errorMessage;
             // close the resource if possible to reopen it, and retry the failed write
-            if (!$this->retrying && $this->url !== null && $this->url !== 'php://memory') {
+            if (!$this->retrying && $this->url !== null && !$this->losesContentOnClose($this->url)) {
                 $this->retrying = true;
                 $this->close();
                 $this->write($record);
@@ -247,6 +247,14 @@ class StreamHandler extends AbstractProcessingHandler
         $this->errorMessage = preg_replace('{^(fopen|mkdir|fwrite)\(.*?\): }', '', $msg);
 
         return true;
+    }
+
+    /**
+     * php://memory and php://temp (including php://temp/maxmemory:N) are empty again when reopened
+     */
+    private function losesContentOnClose(string $url): bool
+    {
+        return $url === 'php://memory' || str_starts_with($url, 'php://temp');
     }
 
     private function getDirFromStream(string $stream): ?string

@@ -93,6 +93,56 @@ class StreamHandlerTest extends \Monolog\Test\MonologTestCase
     }
 
     /**
+     * @covers Monolog\Handler\StreamHandler::reset
+     */
+    #[DataProvider('provideInMemoryStreams')]
+    public function testResetKeepsInMemoryStreamContents(string $url)
+    {
+        $handler = new StreamHandler($url);
+        $handler->setFormatter($this->getIdentityFormatter());
+        $handler->handle($this->getRecord(message: 'before'));
+        $handler->reset();
+        $handler->handle($this->getRecord(message: 'after'));
+        $stream = $handler->getStream();
+        fseek($stream, 0);
+        $this->assertSame('beforeafter', stream_get_contents($stream));
+    }
+
+    /**
+     * @covers Monolog\Handler\StreamHandler::write
+     */
+    #[DataProvider('provideInMemoryStreams')]
+    public function testWriteErrorDoesNotReopenInMemoryStream(string $url)
+    {
+        $handler = $this->getMockBuilder(StreamHandler::class)
+            ->onlyMethods(['streamWrite'])
+            ->setConstructorArgs([$url])
+            ->getMock();
+        $handler->expects($this->once())
+            ->method('streamWrite')
+            ->willReturnCallback(function () {
+                trigger_error('fwrite(): Write failed', E_USER_ERROR);
+            });
+
+        try {
+            $handler->handle($this->getRecord());
+            $this->fail('Expected the failed write to throw');
+        } catch (\UnexpectedValueException $e) {
+            $this->assertStringContainsString('Writing to the log file failed: Write failed', $e->getMessage());
+        }
+        $this->assertIsResource($handler->getStream());
+    }
+
+    public static function provideInMemoryStreams(): array
+    {
+        return [
+            ['php://memory'],
+            ['php://temp'],
+            ['php://temp/maxmemory:1024'],
+        ];
+    }
+
+    /**
      * @covers Monolog\Handler\StreamHandler::write
      */
     public function testWriteCreatesTheStreamResource()

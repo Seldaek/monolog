@@ -131,6 +131,54 @@ class LogMonsterHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertSame('cookie-jar', $records[0]->channel);
     }
 
+    /**
+     * @covers Monolog\Handler\LogMonsterHandler::close
+     */
+    public function testHungryMonsterComplainsOnlyOnceWhenClosedAgain()
+    {
+        $test = new TestHandler();
+        $handler = new LogMonsterHandler($test, 1);
+        $handler->close();
+        // the destructor calls close() again after an explicit close
+        $handler->close();
+
+        $this->assertCount(1, $test->getRecords());
+    }
+
+    /**
+     * @covers Monolog\Handler\LogMonsterHandler::handle
+     * @covers Monolog\Handler\LogMonsterHandler::close
+     */
+    public function testHungryMonsterComplainsAgainWhenUsedAfterClose()
+    {
+        $test = new TestHandler();
+        $handler = new LogMonsterHandler($test, 3);
+        $handler->handle($this->getRecord(Level::Info));
+        $handler->close();
+        $handler->handle($this->getRecord(Level::Info));
+        $handler->close();
+
+        $records = $test->getRecords();
+        $this->assertCount(2, $records);
+        $this->assertSame(2, $records[1]->context['eaten']);
+    }
+
+    /**
+     * @covers Monolog\Handler\LogMonsterHandler::close
+     * @covers Monolog\Handler\LogMonsterHandler::reset
+     */
+    public function testResetLetsTheMonsterComplainAgain()
+    {
+        $test = new TestHandler();
+        $test->setSkipReset(true);
+        $handler = new LogMonsterHandler($test, 1);
+        $handler->close();
+        $handler->reset();
+        $handler->close();
+
+        $this->assertCount(2, $test->getRecords());
+    }
+
     public function testIsHandlingAlwaysReturnsTrue()
     {
         $handler = new LogMonsterHandler(new TestHandler(), 1);

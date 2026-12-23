@@ -181,8 +181,18 @@
       <code><![CDATA[$data]]></code>
     </InvalidReturnStatement>
     <MixedAssignment>
+      <code><![CDATA[$normalized]]></code>
+      <code><![CDATA[$normalized[$key]]]></code>
+      <code><![CDATA[$normalized[$key]]]></code>
+      <code><![CDATA[$pending[]]]></code>
+      <code><![CDATA[$pending[]]]></code>
       <code><![CDATA[$records[$key]]]></code>
+      <code><![CDATA[$result]]></code>
+      <code><![CDATA[$serialized]]></code>
+      <code><![CDATA[$serialized]]></code>
       <code><![CDATA[$this->dateFormat]]></code>
+      <code><![CDATA[$value]]></code>
+      <code><![CDATA[$value]]></code>
       <code><![CDATA[$value]]></code>
     </MixedAssignment>
     <MixedReturnTypeCoercion>

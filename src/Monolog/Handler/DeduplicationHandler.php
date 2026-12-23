@@ -45,6 +45,9 @@ class DeduplicationHandler extends BufferHandler
     protected int $time;
     protected bool $gc = false;
     private bool $usesDefaultStore;
+    /** @var array<int, \WeakReference<DeduplicationHandler>> */
+    private static array $claimedDefaultStores = [];
+
 
     /**
      * @param HandlerInterface             $handler            Handler.
@@ -61,9 +64,21 @@ class DeduplicationHandler extends BufferHandler
         parent::__construct($handler, 0, Level::Debug, $bubble, false);
 
         $this->usesDefaultStore = $deduplicationStore === null;
-        // the uid keeps users sharing a host (and vendor path) from sharing a store
-        $uid = \function_exists('posix_geteuid') ? posix_geteuid() : (int) getmyuid();
-        $this->deduplicationStore = $deduplicationStore ?? sys_get_temp_dir() . '/monolog-dedup-' . hash('xxh3', __FILE__) . '-' . $uid . '.log';
+        if ($deduplicationStore === null) {
+            // the uid keeps users sharing a host (and vendor path) from sharing a store, and
+            // the slot keeps handlers living in the same process (e.g. one for mail and one
+            // for chat) from suppressing each other's records through a shared store. The
+            // first handler keeps the plain name, so a single handler deduplicates across
+            // requests exactly as before, and a slot is reused once its handler is gone.
+            $slot = 1;
+            while (isset(self::$claimedDefaultStores[$slot]) && self::$claimedDefaultStores[$slot]->get() !== null) {
+                $slot++;
+            }
+            self::$claimedDefaultStores[$slot] = \WeakReference::create($this);
+            $uid = \function_exists('posix_geteuid') ? posix_geteuid() : (int) getmyuid();
+            $deduplicationStore = sys_get_temp_dir() . '/monolog-dedup-' . hash('xxh3', __FILE__) . ($slot > 1 ? '-' . $slot : '') . '-' . $uid . '.log';
+        }
+        $this->deduplicationStore = $deduplicationStore;
         $this->deduplicationLevel = Logger::toMonologLevel($deduplicationLevel);
         $this->time = $time;
     }

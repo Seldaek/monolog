@@ -383,7 +383,130 @@ class NormalizerFormatter implements FormatterInterface
      */
     protected function toJson($data, bool $ignoreErrors = false): string
     {
-        return Utils::jsonEncode($data, $this->jsonEncodeOptions, $ignoreErrors);
+        $json = Utils::jsonEncode($data, $this->jsonEncodeOptions, $ignoreErrors);
+
+        // normalize() does not reach the insides of objects, where json_encode() writes INF and NAN as 0.
+        // Any error is checked, as a later one such as recursion replaces JSON_ERROR_INF_OR_NAN
+        if (json_last_error() !== JSON_ERROR_NONE && $this->containsNonFiniteFloat($data)) {
+            $json = Utils::jsonEncode($this->replaceNonFiniteFloats($data), $this->jsonEncodeOptions, $ignoreErrors);
+        }
+
+        return $json;
+    }
+
+    /**
+     * Looks for INF and NAN in arrays and objects, visiting each object and referenced array only once
+     */
+    private function containsNonFiniteFloat(mixed $data): bool
+    {
+        // a stack instead of recursion, so that long chains of objects do not take much memory
+        $pending = [$data];
+        $visited = [];
+
+        while ($pending !== []) {
+            $data = array_pop($pending);
+
+            if (\is_float($data) && !is_finite($data)) {
+                return true;
+            }
+
+            if (\is_object($data)) {
+                if (isset($visited[spl_object_id($data)])) {
+                    continue;
+                }
+                $visited[spl_object_id($data)] = $data; // held so that the id is not reused
+
+                if ($data instanceof \JsonSerializable && ($serialized = $data->jsonSerialize()) !== $data) {
+                    $pending[] = $serialized;
+                    continue;
+                }
+
+                $data = $this->getEncodedProperties($data);
+            }
+
+            if (!\is_array($data)) {
+                continue;
+            }
+
+            foreach ($data as $key => $value) {
+                if (\is_array($value) && null !== ($reference = \ReflectionReference::fromArrayElement($data, $key))) {
+                    if (isset($visited[$reference->getId()])) {
+                        continue;
+                    }
+                    $visited[$reference->getId()] = $reference;
+                }
+
+                $pending[] = $value;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Replaces INF and NAN in arrays and objects, and recursion with null as json_encode() does
+     *
+     * @param array<int|string, true> $parents objects and referenced arrays containing $data
+     */
+    private function replaceNonFiniteFloats(mixed $data, array &$parents = []): mixed
+    {
+        if (\is_float($data)) {
+            return is_finite($data) ? $data : $this->normalize($data);
+        }
+
+        if (\is_array($data)) {
+            $normalized = [];
+            foreach ($data as $key => $value) {
+                $id = \is_array($value) ? \ReflectionReference::fromArrayElement($data, $key)?->getId() : null;
+                if (null === $id) {
+                    $normalized[$key] = $this->replaceNonFiniteFloats($value, $parents);
+                } elseif (isset($parents[$id])) {
+                    $normalized[$key] = null;
+                } else {
+                    $parents[$id] = true;
+                    $normalized[$key] = $this->replaceNonFiniteFloats($value, $parents);
+                    unset($parents[$id]);
+                }
+            }
+
+            return $normalized;
+        }
+
+        if (!\is_object($data)) {
+            return $data;
+        }
+
+        $id = spl_object_id($data);
+        if (isset($parents[$id])) {
+            return null;
+        }
+        $parents[$id] = true;
+
+        if ($data instanceof \JsonSerializable && ($serialized = $data->jsonSerialize()) !== $data) {
+            $result = $this->replaceNonFiniteFloats($serialized, $parents);
+        } else {
+            $values = $this->getEncodedProperties($data);
+            $normalized = $this->replaceNonFiniteFloats($values, $parents);
+            // only rebuild objects which changed, json_encode() has its own handling for some, such as enums
+            $result = $normalized === $values ? $data : (object) $normalized;
+        }
+
+        unset($parents[$id]);
+
+        return $result;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function getEncodedProperties(object $data): array
+    {
+        // json_encode() reads these like an array cast, get_object_vars() misses their contents
+        if ($data instanceof \ArrayObject || $data instanceof \ArrayIterator || $data instanceof \DateTimeInterface || $data instanceof \DateTimeZone) {
+            return (array) $data;
+        }
+
+        return get_object_vars($data);
     }
 
     protected function formatDate(\DateTimeInterface $date): string

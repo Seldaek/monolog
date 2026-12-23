@@ -16,6 +16,8 @@ use Monolog\Level;
 use Monolog\LogRecord;
 use JsonSerializable;
 use Monolog\Test\MonologTestCase;
+use Monolog\Utils;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class JsonFormatterTest extends MonologTestCase
 {
@@ -257,6 +259,142 @@ class JsonFormatterTest extends MonologTestCase
         $this->assertSame('NaN', $decoded['context']['nan']);
         $this->assertSame('INF', $decoded['context']['nested']['inf']);
         $this->assertSame(1.5, $decoded['context']['float']);
+    }
+
+    public function testNonFiniteFloatsInObjectsAreNotEncodedAsZero()
+    {
+        $formatter = new JsonFormatter(JsonFormatter::BATCH_MODE_JSON, false);
+
+        $object = new \stdClass;
+        $object->nan = NAN;
+        $object->list = [INF, -INF, 1.5];
+        $object->child = new \stdClass;
+        $object->child->inf = INF;
+        $object->date = new \DateTime('2000-01-01', new \DateTimeZone('UTC'));
+        $object->empty = new \stdClass;
+
+        $serializable = new class implements \JsonSerializable {
+            public function jsonSerialize(): mixed
+            {
+                return ['nan' => NAN, 'inf' => INF];
+            }
+        };
+
+        $formatted = $formatter->format($this->getRecord(context: ['object' => $object, 'serializable' => $serializable]));
+
+        $this->assertStringContainsString(
+            '"context":{"object":{"nan":"NaN","list":["INF","-INF",1.5],"child":{"inf":"INF"},'
+            .'"date":{"date":"2000-01-01 00:00:00.000000","timezone_type":3,"timezone":"UTC"},"empty":{}},'
+            .'"serializable":{"nan":"NaN","inf":"INF"}}',
+            $formatted
+        );
+    }
+
+    public function testNonFiniteFloatsInArrayObjectsAndDates()
+    {
+        $formatter = new JsonFormatter(JsonFormatter::BATCH_MODE_JSON, false);
+
+        $date = new class('2000-01-01', new \DateTimeZone('UTC')) extends \DateTime {
+            public float $nan = NAN;
+        };
+        $timezone = new class('UTC') extends \DateTimeZone {
+            public float $nan = NAN;
+        };
+
+        $formatted = $formatter->format($this->getRecord(context: [
+            'object' => new \ArrayObject(['nan' => NAN]),
+            'iterator' => new \ArrayIterator(['inf' => INF]),
+            'nested' => new \ArrayObject(['date' => $date]),
+            'timezone' => $timezone,
+        ]));
+
+        $context = json_decode($formatted, true)['context'];
+        $this->assertSame(['nan' => 'NaN'], $context['object']);
+        $this->assertSame(['inf' => 'INF'], $context['iterator']);
+        $this->assertSame('NaN', $context['nested']['date']['nan']);
+        $this->assertSame('2000-01-01 00:00:00.000000', $context['nested']['date']['date']);
+        $this->assertSame(['nan' => 'NaN', 'timezone_type' => 3, 'timezone' => 'UTC'], $context['timezone']);
+    }
+
+    public function testNonFiniteFloatsInRecursiveObjects()
+    {
+        $formatter = new JsonFormatter(JsonFormatter::BATCH_MODE_JSON, false);
+
+        $object = new \stdClass;
+        $object->nan = NAN;
+        $object->self = $object;
+
+        $formatted = $formatter->format($this->getRecord(context: ['object' => $object]));
+
+        $this->assertStringContainsString('"context":{"object":{"nan":"NaN","self":null}}', $formatted);
+    }
+
+    #[DataProvider('cyclicObjectsProvider')]
+    public function testCyclicObjectsAreEncodedAsByJsonEncode(\Closure $build)
+    {
+        $formatter = new JsonFormatter(JsonFormatter::BATCH_MODE_JSON, false);
+        $flags = Utils::DEFAULT_JSON_FLAGS | JSON_PARTIAL_OUTPUT_ON_ERROR;
+
+        $formatted = $formatter->format($this->getRecord(context: ['v' => $build(1.5)]));
+        $this->assertStringContainsString('"context":{"v":'.@json_encode($build(1.5), $flags).'}', $formatted);
+
+        $formatted = $formatter->format($this->getRecord(context: ['v' => $build(NAN)]));
+        $this->assertStringContainsString('"context":{"v":'.@json_encode($build('NaN'), $flags).'}', $formatted);
+    }
+
+    public static function cyclicObjectsProvider(): array
+    {
+        $tree = static function (mixed $leaf, int $levels = 6, ?\stdClass $parent = null) use (&$tree): \stdClass {
+            $node = new \stdClass;
+            $node->parent = $parent;
+            $node->children = [];
+            for ($i = 0; $levels > 1 && $i < 3; $i++) {
+                $node->children[] = $tree($leaf, $levels - 1, $node);
+            }
+            if ($levels === 1) {
+                $node->value = $leaf;
+            }
+
+            return $node;
+        };
+
+        $list = static function (mixed $last): \stdClass {
+            $head = $node = new \stdClass;
+            for ($i = 0; $i < 15; $i++) {
+                $node->next = new \stdClass;
+                $node->next->prev = $node;
+                $node = $node->next;
+            }
+            $node->value = $last;
+
+            return $head;
+        };
+
+        return [
+            'tree with parent links' => [$tree],
+            'doubly linked list' => [$list],
+        ];
+    }
+
+    public function testArraysReferencingThemselvesInObjects()
+    {
+        $formatter = new JsonFormatter(JsonFormatter::BATCH_MODE_JSON, false);
+
+        $array = [];
+        for ($i = 0; $i < 12; $i++) {
+            $array[] = &$array;
+        }
+        $object = new \stdClass;
+        $object->self = $object;
+        $object->array = &$array;
+
+        $formatted = $formatter->format($this->getRecord(context: ['v' => $object]));
+        $this->assertStringContainsString('"context":{"v":'.@json_encode($object, Utils::DEFAULT_JSON_FLAGS | JSON_PARTIAL_OUTPUT_ON_ERROR).'}', $formatted);
+
+        $object->nan = NAN;
+        $formatted = $formatter->format($this->getRecord(context: ['v' => $object]));
+        $this->assertStringContainsString('"nan":"NaN"}', $formatted);
+        $this->assertLessThan(5000, \strlen($formatted));
     }
 
     public function testMaxNormalizeItemCountWith0ItemsMax()

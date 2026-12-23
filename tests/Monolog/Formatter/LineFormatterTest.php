@@ -32,6 +32,26 @@ class LineFormatterTest extends MonologTestCase
         $this->assertEquals('['.date('Y-m-d').'] log.WARNING: foo [] []'."\n", $message);
     }
 
+    public function testNonFiniteFloatsInObjectsAreNotEncodedAsZero()
+    {
+        $formatter = new LineFormatter('%context%', 'Y-m-d');
+
+        $object = new \stdClass;
+        $object->nan = NAN;
+
+        $serializable = new class implements \JsonSerializable {
+            public function jsonSerialize(): mixed
+            {
+                return INF;
+            }
+        };
+
+        $message = $formatter->format($this->getRecord(context: [$object, $serializable]));
+
+        $this->assertStringContainsString('{"nan":"NaN"}', $message);
+        $this->assertStringContainsString(':"INF"}', $message);
+    }
+
     public function testLevelPlaceholderUsesInternalValueByDefault()
     {
         $formatter = new LineFormatter('%level%');

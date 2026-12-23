@@ -197,6 +197,38 @@ class FilterHandlerTest extends \Monolog\Test\MonologTestCase
         $handler->handle($this->getRecord(Level::Warning));
     }
 
+    /**
+     * @covers Monolog\Handler\FilterHandler::close
+     */
+    public function testCloseClosesTheNestedHandler()
+    {
+        $test = new TestHandler();
+        $handler = new FilterHandler(new BufferHandler($test), Level::Info);
+        $handler->handle($this->getRecord(Level::Info));
+        $this->assertFalse($test->hasInfoRecords());
+
+        $handler->close();
+
+        $this->assertTrue($test->hasInfoRecords());
+    }
+
+    /**
+     * @covers Monolog\Handler\FilterHandler::close
+     */
+    public function testCloseDoesNotCreateTheNestedHandlerFromAFactory()
+    {
+        $created = 0;
+        $handler = new FilterHandler(function () use (&$created) {
+            $created++;
+
+            return new TestHandler();
+        }, Level::Info);
+
+        $handler->close();
+
+        $this->assertSame(0, $created);
+    }
+
     public function testHandleEmptyBatch()
     {
         $test = new TestHandler();

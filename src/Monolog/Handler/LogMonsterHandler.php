@@ -59,6 +59,9 @@ class LogMonsterHandler extends Handler implements ProcessableHandlerInterface, 
     /** Whether the monster has been manually fed and should stay quiet on close */
     protected bool $fed = false;
 
+    /** Whether the monster already complained and should stay quiet until a new record or reset() */
+    protected bool $complained = false;
+
     /**
      * @phpstan-param (Closure(LogRecord|null, HandlerInterface): HandlerInterface)|HandlerInterface $handler
      *
@@ -100,6 +103,8 @@ class LogMonsterHandler extends Handler implements ProcessableHandlerInterface, 
      */
     public function handle(LogRecord $record): bool
     {
+        $this->complained = false;
+
         if (!$this->wantsContextChips || \count($record->context) > 0) {
             $this->eaten++;
         }
@@ -113,7 +118,7 @@ class LogMonsterHandler extends Handler implements ProcessableHandlerInterface, 
      */
     public function close(): void
     {
-        if (!$this->fed && $this->eaten < $this->hunger) {
+        if (!$this->fed && !$this->complained && $this->eaten < $this->hunger) {
             $record = new LogRecord(
                 datetime: new \DateTimeImmutable('now'),
                 channel: $this->channel,
@@ -127,6 +132,7 @@ class LogMonsterHandler extends Handler implements ProcessableHandlerInterface, 
             }
 
             $this->getHandler($record)->handle($record);
+            $this->complained = true;
         }
 
         $this->getHandler()->close();
@@ -135,6 +141,7 @@ class LogMonsterHandler extends Handler implements ProcessableHandlerInterface, 
     public function reset(): void
     {
         $this->fed = false;
+        $this->complained = false;
         $this->eaten = 0;
 
         $this->resetProcessors();

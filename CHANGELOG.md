@@ -1,3 +1,7 @@
+### Unreleased
+
+  * Fixed `StreamHandler` statting the log path with `fileinode()` on every record, which cost a network round trip per record on a network filesystem (#2152). The inode check is now throttled to once per second, so up to one second of records can be written to a file that was just rotated away
+
 ### 3.14.0 (2026-12-15)
 
   * Security: Fixed `DeduplicationHandler`'s default store in the shared temp dir being shared and writable across users of a host: its name now includes the user id, it is skipped (records pass through) when it is a symlink or owned by another user, and planted future-dated entries no longer suppress records (#2109)

@@ -94,8 +94,21 @@ class BufferHandler extends AbstractHandler implements ProcessableHandlerInterfa
             return;
         }
 
-        $this->handler->handleBatch($this->buffer);
+        // empty the buffer first, so that records logged while the nested handler runs are kept for the next flush
+        $records = $this->buffer;
         $this->clear();
+
+        try {
+            $this->handler->handleBatch($records);
+        } catch (\Throwable $e) {
+            $this->buffer = array_merge($records, $this->buffer);
+            if ($this->bufferLimit > 0) {
+                $this->buffer = \array_slice($this->buffer, -$this->bufferLimit);
+            }
+            $this->bufferSize = \count($this->buffer);
+
+            throw $e;
+        }
     }
 
     public function __destruct()

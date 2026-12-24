@@ -66,7 +66,7 @@ class ErrorLogHandler extends AbstractProcessingHandler
      */
     protected function getDefaultFormatter(): FormatterInterface
     {
-        return new LineFormatter('[%datetime%] %channel%.%level_name%: %message% %context% %extra%');
+        return new LineFormatter('[%datetime%] %channel%.%level_name%: %message% %context% %extra%', null, $this->expandNewlines);
     }
 
     /**

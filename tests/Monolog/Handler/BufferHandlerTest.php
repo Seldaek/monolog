@@ -12,6 +12,7 @@
 namespace Monolog\Handler;
 
 use Monolog\Level;
+use Monolog\LogRecord;
 
 class BufferHandlerTest extends \Monolog\Test\MonologTestCase
 {
@@ -173,5 +174,56 @@ class BufferHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertTrue($testNew->hasInfoRecords());
         $this->assertTrue($testNew->hasDebugRecords());
         $this->assertCount(2, $testNew->getRecords());
+    }
+
+    public function testKeepsRecordsLoggedWhileFlushing()
+    {
+        $test = new TestHandler();
+        $handler = new BufferHandler($test);
+        $logged = false;
+        $inner = $this->getMockBuilder(TestHandler::class)->onlyMethods(['handleBatch'])->getMock();
+        $inner->method('handleBatch')->willReturnCallback(function (array $records) use ($test, $handler, &$logged) {
+            $test->handleBatch($records);
+            if (!$logged) {
+                $logged = true;
+                $handler->handle($this->getRecord(Level::Warning, 'logged while flushing'));
+            }
+        });
+        $handler->setHandler($inner);
+
+        $handler->handle($this->getRecord(Level::Info));
+        $handler->flush();
+        $this->assertFalse($test->hasWarningRecords());
+
+        $handler->flush();
+        $this->assertTrue($test->hasWarning('logged while flushing'));
+        $this->assertCount(2, $test->getRecords());
+    }
+
+    public function testKeepsRecordsWhenFlushingFails()
+    {
+        $inner = $this->createMock(TestHandler::class);
+        $batches = [];
+        $handler = new BufferHandler($inner, 2);
+        $inner->method('handleBatch')->willReturnCallback(function (array $records) use (&$batches, $handler) {
+            $batches[] = array_map(fn (LogRecord $record) => $record->message, $records);
+            if (\count($batches) === 1) {
+                $handler->handle($this->getRecord(Level::Warning, 'c'));
+
+                throw new \RuntimeException('destination down');
+            }
+        });
+
+        $handler->handle($this->getRecord(Level::Info, 'a'));
+        $handler->handle($this->getRecord(Level::Info, 'b'));
+
+        try {
+            $handler->flush();
+            $this->fail('The exception of the nested handler should not be swallowed');
+        } catch (\RuntimeException $e) {
+        }
+
+        $handler->flush();
+        $this->assertSame(['b', 'c'], $batches[1]);
     }
 }

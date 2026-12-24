@@ -63,4 +63,15 @@ class ErrorLogHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertStringMatchesFormat('Baz [] []', $GLOBALS['error_log'][3][0]);
         $this->assertSame($GLOBALS['error_log'][3][1], $type);
     }
+
+    public function testExpandNewlinesWorksWithDefaultFormatter()
+    {
+        $handler = new ErrorLogHandler(ErrorLogHandler::OPERATING_SYSTEM, Level::Debug, true, true);
+        $handler->handle($this->getRecord(Level::Error, "Foo\nBar\nBaz"));
+
+        $this->assertCount(3, $GLOBALS['error_log']);
+        $this->assertStringMatchesFormat('[%s] test.ERROR: Foo', $GLOBALS['error_log'][0][0]);
+        $this->assertSame('Bar', $GLOBALS['error_log'][1][0]);
+        $this->assertSame('Baz [] []', $GLOBALS['error_log'][2][0]);
+    }
 }

@@ -109,4 +109,47 @@ class SyslogFormatterTest extends \Monolog\Test\MonologTestCase
             ],
         ];
     }
+
+    public function testFormatDoesNotMutateRecordExtra(): void
+    {
+        $formatter = new SyslogFormatter('my-app');
+
+        $record = new LogRecord(
+            datetime: new DateTimeImmutable('@0'),
+            channel: 'meh',
+            level: Level::Error,
+            message: 'log',
+            extra: ['userId' => 1],
+        );
+
+        $formatter->format($record);
+
+        $this->assertSame(['userId' => 1], $record->extra);
+    }
+
+    public function testFormatPreservesExtraFieldsWithHeaderNames(): void
+    {
+        $formatter = new SyslogFormatter('my-app');
+        $extra = [
+            'app-name' => 'user-app',
+            'hostname' => 'user-host',
+            'procid' => 99999,
+            'priority' => 'high',
+            'structured-data' => 'custom-sd',
+        ];
+
+        $record = new LogRecord(
+            datetime: new DateTimeImmutable('@0'),
+            channel: 'meh',
+            level: Level::Error,
+            message: 'log',
+            extra: $extra,
+        );
+
+        $message = $formatter->format($record);
+
+        $expected = '<11>1 1970-01-01T00:00:00.000000+00:00 ' . gethostname() . ' my-app ' . getmypid() . ' meh - ERROR: log  ' . json_encode($extra) . "\n";
+        $this->assertSame($expected, $message);
+        $this->assertSame($extra, $record->extra);
+    }
 }

@@ -63,7 +63,8 @@ class GitProcessor implements ProcessorInterface
         }
 
         $branches = shell_exec('git branch -v --no-abbrev');
-        if (\is_string($branches) && 1 === preg_match('{^\* (.+?)\s+([a-f0-9]{40})(?:\s|$)}m', $branches, $matches)) {
+        // SHA-1 object names are 40 hex digits, SHA-256 ones (git init --object-format=sha256) are 64
+        if (\is_string($branches) && 1 === preg_match('{^\* (.+?)\s+([a-f0-9]{40}(?:[a-f0-9]{24})?)(?:\s|$)}m', $branches, $matches)) {
             return self::$cache = [
                 'branch' => $matches[1],
                 'commit' => $matches[2],

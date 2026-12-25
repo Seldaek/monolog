@@ -23,7 +23,7 @@ use Monolog\LogRecord;
 class SyslogFormatter extends LineFormatter
 {
     private const SYSLOG_FACILITY_USER = 1;
-    private const FORMAT = "<%extra.priority%>1 %datetime% %extra.hostname% %extra.app-name% %extra.procid% %channel% %extra.structured-data% %level_name%: %message% %context% %extra%\n";
+    private const FORMAT = "<%priority%>1 %datetime% %hostname% %app-name% %procid% %channel% %structured-data% %level_name%: %message% %context% %extra%\n";
     private const NILVALUE = '-';
 
     private string $hostname;
@@ -37,26 +37,19 @@ class SyslogFormatter extends LineFormatter
         $this->procid = (int) getmypid();
     }
 
-    public function format(LogRecord $record): string
-    {
-        $record->extra = $this->formatExtra($record);
-
-        return parent::format($record);
-    }
-
     /**
-     * @return array<string, mixed>
+     * @inheritDoc
      */
-    private function formatExtra(LogRecord $record): array
+    protected function normalizeRecord(LogRecord $record): array
     {
-        $extra = $record->extra;
-        $extra['app-name'] = $this->applicationName;
-        $extra['hostname'] = $this->hostname;
-        $extra['procid'] = $this->procid;
-        $extra['priority'] = self::calculatePriority($record->level);
-        $extra['structured-data'] = self::NILVALUE;
+        $normalized = parent::normalizeRecord($record);
+        $normalized['app-name'] = $this->applicationName;
+        $normalized['hostname'] = $this->hostname;
+        $normalized['procid'] = $this->procid;
+        $normalized['priority'] = self::calculatePriority($record->level);
+        $normalized['structured-data'] = self::NILVALUE;
 
-        return $extra;
+        return $normalized;
     }
 
     private static function calculatePriority(Level $level): int

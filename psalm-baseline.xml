@@ -220,10 +220,6 @@
     </RedundantFunctionCall>
   </file>
   <file src="src/Monolog/Formatter/SyslogFormatter.php">
-    <MixedReturnTypeCoercion>
-      <code><![CDATA[$extra]]></code>
-      <code><![CDATA[array<string, mixed>]]></code>
-    </MixedReturnTypeCoercion>
     <PropertyNotSetInConstructor>
       <code><![CDATA[SyslogFormatter]]></code>
     </PropertyNotSetInConstructor>

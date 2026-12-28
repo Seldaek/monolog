@@ -50,7 +50,13 @@ class SqsHandler extends AbstractProcessingHandler
 
         $messageBody = $record->formatted;
         if (\strlen($messageBody) >= static::MAX_MESSAGE_SIZE) {
-            $messageBody = Utils::substr($messageBody, 0, static::HEAD_MESSAGE_SIZE);
+            // If the first excluded byte is a UTF-8 continuation byte, omit the whole character.
+            $length = static::HEAD_MESSAGE_SIZE;
+            while ($length > 0 && (ord($messageBody[$length]) & 0xC0) === 0x80) {
+                --$length;
+            }
+
+            $messageBody = substr($messageBody, 0, $length);
         }
 
         $this->client->sendMessage([

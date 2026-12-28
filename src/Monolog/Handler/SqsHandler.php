@@ -50,12 +50,22 @@ class SqsHandler extends AbstractProcessingHandler
 
         $messageBody = $record->formatted;
         if (\strlen($messageBody) >= static::MAX_MESSAGE_SIZE) {
-            $messageBody = Utils::substr($messageBody, 0, static::HEAD_MESSAGE_SIZE);
+            $messageBody = self::truncateMessage($messageBody, static::HEAD_MESSAGE_SIZE);
         }
 
         $this->client->sendMessage([
             'QueueUrl' => $this->queueUrl,
             'MessageBody' => $messageBody,
         ]);
+    }
+
+    private static function truncateMessage(string $message, int $length): string
+    {
+        // If the first excluded byte is a UTF-8 continuation byte, omit the whole character.
+        while ($length > 0 && isset($message[$length]) && (ord($message[$length]) & 0xC0) === 0x80) {
+            --$length;
+        }
+
+        return substr($message, 0, $length);
     }
 }

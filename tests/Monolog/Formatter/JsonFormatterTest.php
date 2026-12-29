@@ -112,7 +112,7 @@ class JsonFormatterTest extends MonologTestCase
             $this->getRecord(Level::Warning),
             $this->getRecord(Level::Debug),
         ];
-        $expected = array_map(fn (LogRecord $record) => json_encode($record->toArray(), JSON_FORCE_OBJECT), $records);
+        $expected = array_map(fn (LogRecord $record): string|false => json_encode($record->toArray(), JSON_FORCE_OBJECT), $records);
         $this->assertEquals('['.implode(',', $expected).']', $formatter->formatBatch($records));
     }
 
@@ -127,7 +127,7 @@ class JsonFormatterTest extends MonologTestCase
             $this->getRecord(Level::Warning),
             $this->getRecord(Level::Debug),
         ];
-        $expected = array_map(fn (LogRecord $record) => json_encode($record->toArray(), JSON_FORCE_OBJECT), $records);
+        $expected = array_map(fn (LogRecord $record): string|false => json_encode($record->toArray(), JSON_FORCE_OBJECT), $records);
         $this->assertEquals(implode("\n", $expected), $formatter->formatBatch($records));
     }
 

@@ -142,13 +142,13 @@ class TestHandler extends AbstractProcessingHandler
     #[NoDiscard]
     public function hasRecordThatContains(string $message, Level $level): bool
     {
-        return $this->hasRecordThatPasses(fn (LogRecord $rec) => str_contains($rec->message, $message), $level);
+        return $this->hasRecordThatPasses(fn (LogRecord $rec): bool => str_contains($rec->message, $message), $level);
     }
 
     #[NoDiscard]
     public function hasRecordThatMatches(string $regex, Level $level): bool
     {
-        return $this->hasRecordThatPasses(fn (LogRecord $rec) => preg_match($regex, $rec->message) > 0, $level);
+        return $this->hasRecordThatPasses(fn (LogRecord $rec): bool => preg_match($regex, $rec->message) > 0, $level);
     }
 
     /**

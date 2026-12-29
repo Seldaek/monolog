@@ -20,7 +20,7 @@ class ClosureContextProcessorTest extends \Monolog\Test\MonologTestCase
         $context = ['obj' => new \stdClass()];
         $processor = new ClosureContextProcessor();
 
-        $record = $processor($this->getRecord(context: [fn () => $context]));
+        $record = $processor($this->getRecord(context: [fn (): array => $context]));
         $this->assertSame($context, $record->context);
     }
 
@@ -38,7 +38,7 @@ class ClosureContextProcessorTest extends \Monolog\Test\MonologTestCase
         $object = new \stdClass();
         $processor = new ClosureContextProcessor();
 
-        $record = $processor($this->getRecord(context: [fn () => $object]));
+        $record = $processor($this->getRecord(context: [fn (): \stdClass => $object]));
         $this->assertSame([$object], $record->context);
     }
 
@@ -60,8 +60,8 @@ class ClosureContextProcessorTest extends \Monolog\Test\MonologTestCase
         yield [['foo']];
         yield [['foo' => 'bar']];
         yield [['foo', 'bar']];
-        yield [['foo', fn () => 'bar']];
-        yield [[fn () => 'foo', 'bar']];
-        yield [['foo' => fn () => 'bar']];
+        yield [['foo', fn (): string => 'bar']];
+        yield [[fn (): string => 'foo', 'bar']];
+        yield [['foo' => fn (): string => 'bar']];
     }
 }

@@ -36,7 +36,7 @@ class NoopHandlerTest extends \Monolog\Test\MonologTestCase
     public static function logLevelsProvider()
     {
         return array_map(
-            fn ($level) => [$level],
+            fn ($level): array => [$level],
             Level::cases()
         );
     }

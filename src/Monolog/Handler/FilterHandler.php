@@ -92,7 +92,7 @@ class FilterHandler extends Handler implements ProcessableHandlerInterface, Rese
         } else {
             $minLevelOrList = Logger::toMonologLevel($minLevelOrList);
             $maxLevel = Logger::toMonologLevel($maxLevel);
-            $acceptedLevels = array_values(array_filter(Level::cases(), fn (Level $level) => $level->value >= $minLevelOrList->value && $level->value <= $maxLevel->value));
+            $acceptedLevels = array_values(array_filter(Level::cases(), fn (Level $level): bool => $level->value >= $minLevelOrList->value && $level->value <= $maxLevel->value));
         }
         $this->acceptedLevels = [];
         foreach ($acceptedLevels as $level) {

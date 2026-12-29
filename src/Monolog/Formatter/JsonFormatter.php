@@ -132,7 +132,7 @@ class JsonFormatter extends NormalizerFormatter
      */
     protected function formatBatchJson(array $records): string
     {
-        $formatted = array_map(fn (LogRecord $record) => $this->normalizeRecord($record), $records);
+        $formatted = array_map(fn (LogRecord $record): array => $this->normalizeRecord($record), $records);
 
         return $this->toJson($formatted, true);
     }
@@ -148,7 +148,7 @@ class JsonFormatter extends NormalizerFormatter
         $oldNewline = $this->appendNewline;
         $this->appendNewline = false;
         try {
-            $formatted = array_map(fn (LogRecord $record) => $this->format($record), $records);
+            $formatted = array_map(fn (LogRecord $record): string => $this->format($record), $records);
         } finally {
             $this->appendNewline = $oldNewline;
         }

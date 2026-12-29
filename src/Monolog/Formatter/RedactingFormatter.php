@@ -283,7 +283,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
 
         $secrets = array_values(array_unique(array_merge($secrets, $escapedSecrets)));
         // longest first, so that overlapping secrets do not leave fragments behind
-        usort($secrets, static fn (string $a, string $b) => \strlen($b) <=> \strlen($a));
+        usort($secrets, static fn (string $a, string $b): int => \strlen($b) <=> \strlen($a));
 
         return $secrets;
     }

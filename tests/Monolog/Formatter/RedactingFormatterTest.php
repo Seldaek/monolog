@@ -669,7 +669,7 @@ class RedactingFormatterTest extends MonologTestCase
 
     public function testWalksObjectsCreatedByJsonSerializeOnEveryCall()
     {
-        $wrapper = static fn (array $data) => new class($data) implements \JsonSerializable {
+        $wrapper = static fn (array $data): object => new class($data) implements \JsonSerializable {
             public function __construct(private array $data)
             {
             }

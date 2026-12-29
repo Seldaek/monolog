@@ -190,7 +190,7 @@ class LoggerTest extends MonologTestCase
         $handler->expects($this->once())->method('isHandling')->willReturn(false);
         $handler->expects($this->never())->method('handle');
 
-        $logger->pushProcessor(fn (LogRecord $record) => $record);
+        $logger->pushProcessor(fn (LogRecord $record): LogRecord => $record);
         $logger->pushHandler($handler);
 
         $this->assertFalse($logger->addRecord(Level::Warning, 'test'));

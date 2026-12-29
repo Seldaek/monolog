@@ -23,7 +23,7 @@ class PsrHandlerTest extends \Monolog\Test\MonologTestCase
     public static function logLevelProvider()
     {
         return array_map(
-            fn (Level $level) => [$level->toPsrLogLevel(), $level],
+            fn (Level $level): array => [$level->toPsrLogLevel(), $level],
             Level::cases()
         );
     }

@@ -256,7 +256,7 @@ class BrowserConsoleHandler extends AbstractProcessingHandler
     private static function dump(string $title, array $dict): array
     {
         $script = [];
-        $dict = array_filter($dict, fn ($value) => $value !== null);
+        $dict = array_filter($dict, fn ($value): bool => $value !== null);
         if (\count($dict) === 0) {
             return $script;
         }

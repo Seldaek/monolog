@@ -196,7 +196,7 @@ class LineFormatter extends NormalizerFormatter
     {
         $this->formatParts = $this->formatKeys = [];
 
-        $names = implode('|', array_map(static fn ($name) => preg_quote((string) $name), $names));
+        $names = implode('|', array_map(static fn ($name): string => preg_quote((string) $name), $names));
         preg_match_all('{%(?:(context|extra)\.([^%]*)|('.$names.'))%}', $this->format, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $offset = 0;
         foreach ($matches as $match) {
@@ -348,6 +348,6 @@ class LineFormatter extends NormalizerFormatter
 
     private function stacktracesParserCustom(string $trace): string
     {
-        return implode("\n", array_filter(array_map($this->stacktracesParser, explode("\n", $trace)), fn ($line) => is_string($line) && trim($line) !== ''));
+        return implode("\n", array_filter(array_map($this->stacktracesParser, explode("\n", $trace)), fn ($line): bool => is_string($line) && trim($line) !== ''));
     }
 }

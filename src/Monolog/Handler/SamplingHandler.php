@@ -47,9 +47,15 @@ class SamplingHandler extends AbstractHandler implements ProcessableHandlerInter
      *
      * @param Closure|HandlerInterface $handler Handler or factory Closure($record|null, $samplingHandler).
      * @param int                      $factor  Sample factor (e.g. 10 means every ~10th record is sampled)
+     *
+     * @throws \InvalidArgumentException If the factor is less than 1
      */
     public function __construct(Closure|HandlerInterface $handler, int $factor)
     {
+        if ($factor < 1) {
+            throw new \InvalidArgumentException('The sampling factor must be 1 or greater, got ' . $factor);
+        }
+
         parent::__construct();
         $this->handler = $handler;
         $this->factor = $factor;

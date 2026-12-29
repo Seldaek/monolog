@@ -365,11 +365,14 @@ class SlackRecord
             $node = &$recordData;
             $lastKey = end($keys);
             foreach ($keys as $key) {
-                if (!\is_array($node) || !isset($node[$key])) {
+                if (!isset($node[$key])) {
                     break;
                 }
                 if ($lastKey === $key) {
                     unset($node[$key]);
+                    break;
+                }
+                if (!\is_array($node[$key])) {
                     break;
                 }
                 $node = &$node[$key];

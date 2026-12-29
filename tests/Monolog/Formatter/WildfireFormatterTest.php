@@ -125,4 +125,26 @@ class WildfireFormatterTest extends \Monolog\Test\MonologTestCase
             $message
         );
     }
+
+    public function testFormatKeepsExceptionDetailsInContextAndExtra()
+    {
+        $wildfire = new WildfireFormatter();
+        $record = $this->getRecord(
+            Level::Error,
+            'log',
+            channel: 'meh',
+            context: ['exception' => new \RuntimeException('bad thing', 7), 'object' => (object) ['a' => 1]],
+            extra: ['e' => new \LogicException('extra')],
+        );
+
+        $message = $wildfire->format($record);
+
+        $this->assertStringNotContainsString('"exception":{}', $message);
+        $this->assertStringNotContainsString('"e":{}', $message);
+        $this->assertStringContainsString('"class":"RuntimeException"', $message);
+        $this->assertStringContainsString('"message":"bad thing"', $message);
+        $this->assertStringContainsString('"class":"LogicException"', $message);
+        // other objects still go through json_encode as they are
+        $this->assertStringContainsString('"object":{"a":1}', $message);
+    }
 }

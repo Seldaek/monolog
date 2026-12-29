@@ -224,7 +224,7 @@ STRING;
         $refs = [];
         $handler->expects($this->exactly(2))
             ->method('streamWrite')
-            ->willReturnCallback(function ($stream) use (&$refs) {
+            ->willReturnCallback(function ($stream) use (&$refs): void {
                 $refs[] = $stream;
                 if (\count($refs) === 2) {
                     self::assertNotSame($stream, $refs[0]);
@@ -254,7 +254,7 @@ STRING;
         $refs = [];
         $handler->expects($this->exactly(2))
             ->method('streamWrite')
-            ->willReturnCallback(function ($stream) use (&$refs) {
+            ->willReturnCallback(function ($stream) use (&$refs): void {
                 $refs[] = $stream;
                 if (\count($refs) === 2) {
                     self::assertNotSame($stream, $refs[0]);

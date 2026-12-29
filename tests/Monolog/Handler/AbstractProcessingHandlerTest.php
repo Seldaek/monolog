@@ -82,7 +82,7 @@ class AbstractProcessingHandlerTest extends \Monolog\Test\MonologTestCase
         $handledRecord = null;
         $handler->expects($this->once())
             ->method('write')
-            ->willReturnCallback(function ($record) use (&$handledRecord) {
+            ->willReturnCallback(function ($record) use (&$handledRecord): void {
                 $handledRecord = $record;
             })
         ;

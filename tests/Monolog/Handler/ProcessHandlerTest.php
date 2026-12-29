@@ -48,7 +48,7 @@ class ProcessHandlerTest extends \Monolog\Test\MonologTestCase
         $matcher = $this->exactly(2);
         $handler->expects($matcher)
             ->method('writeProcessInput')
-            ->willReturnCallback(function () use ($matcher, $fixtures) {
+            ->willReturnCallback(function () use ($matcher, $fixtures): void {
                 match ($matcher->numberOfInvocations()) {
                     1 =>  $this->stringContains($fixtures[0]),
                     2 =>  $this->stringContains($fixtures[1]),

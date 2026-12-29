@@ -73,7 +73,7 @@ class RollbarHandlerTest extends \Monolog\Test\MonologTestCase
         $this->rollbarLogger
             ->expects($this->any())
             ->method('log')
-            ->willReturnCallback(function ($exception, $context, $payload) {
+            ->willReturnCallback(function ($exception, $context, $payload): void {
                 $this->reportedExceptionArguments = compact('exception', 'context', 'payload');
             });
     }

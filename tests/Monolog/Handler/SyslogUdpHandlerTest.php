@@ -44,7 +44,7 @@ class SyslogUdpHandlerTest extends \Monolog\Test\MonologTestCase
 
         $socket->expects($matcher)
             ->method('write')
-            ->willReturnCallback(function () use ($matcher, $time, $host, $pid) {
+            ->willReturnCallback(function () use ($matcher, $time, $host, $pid): void {
                 match ($matcher->numberOfInvocations()) {
                     1 => $this->equalTo("lol") && $this->equalTo("<".(LOG_AUTHPRIV + LOG_WARNING).">1 $time $host php $pid - - "),
                     2 => $this->equalTo("hej") && $this->equalTo("<".(LOG_AUTHPRIV + LOG_WARNING).">1 $time $host php $pid - - "),

@@ -226,9 +226,9 @@ class PHPConsoleHandlerTest extends \Monolog\Test\MonologTestCase
     public function testOptionUseOwnErrorsAndExceptionsHandler()
     {
         $this->initLogger(['useOwnErrorsHandler' => true, 'useOwnExceptionsHandler' => true]);
-        $this->assertEquals([VendorPhpConsoleHandler::getInstance(), 'handleError'], set_error_handler(function () {
+        $this->assertEquals([VendorPhpConsoleHandler::getInstance(), 'handleError'], set_error_handler(function (): void {
         }));
-        $this->assertEquals([VendorPhpConsoleHandler::getInstance(), 'handleException'], set_exception_handler(function () {
+        $this->assertEquals([VendorPhpConsoleHandler::getInstance(), 'handleException'], set_exception_handler(function (): void {
         }));
 
         restore_exception_handler();

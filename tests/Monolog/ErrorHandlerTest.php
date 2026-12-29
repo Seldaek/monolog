@@ -33,7 +33,7 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
         $logger = new Logger('test', [$handler = new TestHandler]);
         $errHandler = new ErrorHandler($logger);
 
-        $phpunitHandler = set_error_handler($prevHandler = function () {
+        $phpunitHandler = set_error_handler($prevHandler = function (): void {
         });
 
         try {
@@ -66,7 +66,7 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
         $logger = new Logger('test', [$handler = new TestHandler]);
         $errHandler = new ErrorHandler($logger);
 
-        $phpunitHandler = set_error_handler(function () {
+        $phpunitHandler = set_error_handler(function (): void {
         });
 
         try {
@@ -106,7 +106,7 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
         $logger = new Logger('test', [$handler = new TestHandler]);
         $errHandler = new ErrorHandler($logger);
 
-        $phpunitHandler = set_error_handler(function () {
+        $phpunitHandler = set_error_handler(function (): void {
         });
 
         try {
@@ -130,7 +130,7 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
         $logger = new Logger('test', [$handler = new TestHandler]);
         $errHandler = new ErrorHandler($logger);
 
-        $phpunitHandler = set_error_handler(function () {
+        $phpunitHandler = set_error_handler(function (): void {
         });
 
         try {
@@ -158,7 +158,7 @@ class ErrorHandlerTest extends \PHPUnit\Framework\TestCase
         $logger = new Logger('test', [$handler = new TestHandler]);
         $errHandler = new ErrorHandler($logger);
 
-        $phpunitHandler = set_error_handler(function () {
+        $phpunitHandler = set_error_handler(function (): void {
         });
 
         try {

@@ -39,7 +39,7 @@ class AmqpHandlerTest extends \Monolog\Test\MonologTestCase
 
         $exchange->expects($this->any())
             ->method('publish')
-            ->willReturnCallback(function ($message, $routing_key, $flags = 0, $attributes = []) use (&$messages) {
+            ->willReturnCallback(function ($message, $routing_key, $flags = 0, $attributes = []) use (&$messages): void {
                 $messages[] = [$message, $routing_key, $flags, $attributes];
             })
         ;
@@ -96,7 +96,7 @@ class AmqpHandlerTest extends \Monolog\Test\MonologTestCase
 
         $exchange->expects($this->any())
             ->method('basic_publish')
-            ->willReturnCallback(function (AMQPMessage $msg, $exchange = "", $routing_key = "", $mandatory = false, $immediate = false, $ticket = null) use (&$messages) {
+            ->willReturnCallback(function (AMQPMessage $msg, $exchange = "", $routing_key = "", $mandatory = false, $immediate = false, $ticket = null) use (&$messages): void {
                 $messages[] = [$msg, $exchange, $routing_key, $mandatory, $immediate, $ticket];
             })
         ;
@@ -164,7 +164,7 @@ class AmqpHandlerTest extends \Monolog\Test\MonologTestCase
             ->getMock();
 
         $bodies = [];
-        $publish = function (AMQPMessage $msg) use (&$bodies) {
+        $publish = function (AMQPMessage $msg) use (&$bodies): void {
             $bodies[] = json_decode($msg->getBody(), true);
         };
         $channel->expects($this->once())->method('basic_publish')->willReturnCallback($publish);

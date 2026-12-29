@@ -27,6 +27,14 @@ class PsrLogMessageProcessorTest extends \Monolog\Test\MonologTestCase
         $this->assertSame(['foo' => $val], $message['context']);
     }
 
+    public function testReplacesNonFiniteFloatsLikeTheFormatters()
+    {
+        $proc = new PsrLogMessageProcessor;
+
+        $message = $proc($this->getRecord(message: '{nan} {inf} {neg}', context: ['nan' => NAN, 'inf' => INF, 'neg' => -INF]));
+        $this->assertSame('NaN INF -INF', $message['message']);
+    }
+
     public function testReplacementWithContextRemoval()
     {
         $proc = new PsrLogMessageProcessor($dateFormat = null, $removeUsedContextFields = true);

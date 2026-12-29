@@ -381,15 +381,15 @@
     <MixedArgument>
       <code><![CDATA[$documents]]></code>
       <code><![CDATA[$error['caused_by']]]></code>
-      <code><![CDATA[$item['index']['error']]]></code>
+      <code><![CDATA[$item[$opType]['error']]]></code>
     </MixedArgument>
     <MixedArgumentTypeCoercion>
       <code><![CDATA[[$record->formatted]]]></code>
     </MixedArgumentTypeCoercion>
     <MixedArrayAccess>
       <code><![CDATA[$client::VERSION[0]]]></code>
-      <code><![CDATA[$item['index']]]></code>
-      <code><![CDATA[$item['index']['error']]]></code>
+      <code><![CDATA[$item[$opType]]]></code>
+      <code><![CDATA[$item[$opType]['error']]]></code>
     </MixedArrayAccess>
     <MixedAssignment>
       <code><![CDATA[$documents]]></code>
@@ -871,9 +871,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$level]]></code>
     </ArgumentTypeCoercion>
-    <InvalidLiteralArgument>
-      <code><![CDATA[(string) $this->errorMessage]]></code>
-    </InvalidLiteralArgument>
     <InvalidPropertyAssignmentValue>
       <code><![CDATA[$this->stream]]></code>
     </InvalidPropertyAssignmentValue>
@@ -885,16 +882,6 @@
       <code><![CDATA[$this->streamChunkSize]]></code>
       <code><![CDATA[$this->streamChunkSize]]></code>
     </MixedAssignment>
-    <NoValue>
-      <code><![CDATA[$error]]></code>
-    </NoValue>
-    <NullOperand>
-      <code><![CDATA[$this->errorMessage]]></code>
-      <code><![CDATA[$this->errorMessage]]></code>
-    </NullOperand>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$this->errorMessage !== null]]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="src/Monolog/Handler/SymfonyMailerHandler.php">
     <ArgumentTypeCoercion>
@@ -1012,24 +999,10 @@
     </PossiblyNullOperand>
   </file>
   <file src="src/Monolog/Logger.php">
-    <ImmutableDependency>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-      <code><![CDATA[Logger]]></code>
-    </ImmutableDependency>
     <InvalidArrayOffset>
       <code><![CDATA[self::RFC_5424_LEVELS[$level]]]></code>
       <code><![CDATA[self::RFC_5424_LEVELS[$level]]]></code>
     </InvalidArrayOffset>
-    <InvalidTemplateParam>
-      <code><![CDATA[WeakMap<Fiber<mixed, mixed, mixed, mixed>, int>]]></code>
-    </InvalidTemplateParam>
     <MixedAssignment>
       <code><![CDATA[$this->$property]]></code>
     </MixedAssignment>

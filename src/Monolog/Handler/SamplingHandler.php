@@ -14,6 +14,7 @@ namespace Monolog\Handler;
 use Closure;
 use Monolog\Formatter\FormatterInterface;
 use Monolog\LogRecord;
+use Monolog\ResettableInterface;
 
 /**
  * Sampling handler
@@ -117,5 +118,18 @@ class SamplingHandler extends AbstractHandler implements ProcessableHandlerInter
         }
 
         throw new \UnexpectedValueException('The nested handler of type '.\get_class($handler).' does not support formatters.');
+    }
+
+    public function reset(): void
+    {
+        parent::reset();
+
+        $this->resetProcessors();
+
+        // a handler factory that was never called has nothing to reset, and resetting
+        // must not be what creates the handler
+        if ($this->handler instanceof ResettableInterface) {
+            $this->handler->reset();
+        }
     }
 }

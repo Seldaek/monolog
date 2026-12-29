@@ -28,4 +28,19 @@ class SamplingHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertLessThan(6000, $count);
         $this->assertGreaterThan(4000, $count);
     }
+
+    public function testInvalidFactor()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The sampling factor must be 1 or greater, got 0');
+
+        new SamplingHandler(new TestHandler(), 0);
+    }
+
+    public function testNegativeFactor()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new SamplingHandler(new TestHandler(), -1);
+    }
 }

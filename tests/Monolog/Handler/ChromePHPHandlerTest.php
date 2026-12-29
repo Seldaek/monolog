@@ -100,6 +100,22 @@ class ChromePHPHandlerTest extends \Monolog\Test\MonologTestCase
         $this->assertEquals($expected, $handler->getHeaders());
     }
 
+    public function testExceptionInContextWithDeepStackDoesNotOverflowHeaders()
+    {
+        $deep = static function (int $n) use (&$deep) {
+            return $n > 0 ? $deep($n - 1) : new \RuntimeException('bad thing');
+        };
+
+        $handler = new TestChromePHPHandler();
+        $handler->handle($this->getRecord(Level::Error, 'first', context: ['exception' => $deep(40)]));
+        $handler->handle($this->getRecord(Level::Warning, 'second'));
+
+        $header = $handler->getHeaders()['X-ChromeLogger-Data'];
+        $this->assertLessThan(3 * 1024, \strlen($header));
+        $this->assertStringNotContainsString('Incomplete logs', base64_decode($header));
+        $this->assertCount(2, json_decode(base64_decode($header), true)['rows']);
+    }
+
     public function testHandleBatchSkipsRecordsBelowHandlerLevel()
     {
         $handler = new TestChromePHPHandler(Level::Warning);

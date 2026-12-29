@@ -147,4 +147,39 @@ class ChromePHPFormatterTest extends MonologTestCase
             $formatter->formatBatch($records)
         );
     }
+
+    public function testFormatKeepsExceptionDetailsInContextAndExtra()
+    {
+        $formatter = new ChromePHPFormatter();
+        $record = $this->getRecord(
+            Level::Error,
+            'log',
+            channel: 'meh',
+            context: ['exception' => new \RuntimeException('bad thing', 7), 'at' => new \DateTimeImmutable('2020-01-01 00:00:00 UTC')],
+            datetime: new \DateTimeImmutable("@0"),
+            extra: ['e' => new \LogicException('extra')],
+        );
+
+        $message = $formatter->format($record);
+
+        $this->assertStringNotContainsString('{}', json_encode($message, JSON_THROW_ON_ERROR));
+        $this->assertSame('RuntimeException', $message[1]['context']['exception']['class']);
+        $this->assertSame('bad thing', $message[1]['context']['exception']['message']);
+        $this->assertSame(7, $message[1]['context']['exception']['code']);
+        $this->assertSame('2020-01-01T00:00:00+00:00', $message[1]['context']['at']);
+        $this->assertSame('LogicException', $message[1]['extra']['e']['class']);
+        $this->assertArrayNotHasKey('trace', $message[1]['context']['exception']);
+    }
+
+    public function testFormatNormalizesPlainObjectsInContext()
+    {
+        $formatter = new ChromePHPFormatter();
+        $object = new \stdClass();
+        $object->a = 1;
+        $record = $this->getRecord(Level::Error, 'log', channel: 'meh', context: ['o' => $object], datetime: new \DateTimeImmutable("@0"));
+
+        $message = $formatter->format($record);
+
+        $this->assertSame(['stdClass' => ['a' => 1]], $message[1]['context']['o']);
+    }
 }

@@ -420,7 +420,7 @@ class NormalizerFormatterTest extends \Monolog\Test\MonologTestCase
             // Just do something stupid with a resource/wrapped resource as argument
             $arr = [$wrappedResource, $resource];
             // modifying the array inside throws a "usort(): Array was modified by the user comparison function"
-            usort($arr, function ($a, $b) {
+            usort($arr, function ($a, $b): void {
                 throw new \ErrorException('Foo');
             });
         } catch (\Throwable $e) {

@@ -344,7 +344,7 @@ class LoggerTest extends MonologTestCase
 
         $logger->pushHandler($handler);
         $that = $this;
-        $logger->pushProcessor(function ($record) use ($that) {
+        $logger->pushProcessor(function ($record) use ($that): void {
             $that->fail('The processor should not be called');
         });
         $logger->alert('test');
@@ -874,7 +874,7 @@ class LoggerTest extends MonologTestCase
     {
         $logger = new Logger(__METHOD__);
         $this->assertNull($logger->getExceptionHandler());
-        $callback = function ($ex) {
+        $callback = function ($ex): void {
         };
         $logger->setExceptionHandler($callback);
         $this->assertEquals($callback, $logger->getExceptionHandler());
@@ -910,7 +910,7 @@ class LoggerTest extends MonologTestCase
     {
         $logger = new Logger(__METHOD__);
         $that = $this;
-        $logger->setExceptionHandler(function ($e, $record) use ($that) {
+        $logger->setExceptionHandler(function ($e, $record) use ($that): void {
             $that->assertEquals($e->getMessage(), 'Some handler exception');
             $that->assertInstanceOf(LogRecord::class, $record);
             $that->assertEquals($record->message, 'test');
@@ -963,10 +963,10 @@ class LoggerTest extends MonologTestCase
 
             return $reflectionProperty->getValue($object);
         };
-        $assertBufferOfBufferHandlerEmpty = function () use ($getProperty, $bufferHandler) {
+        $assertBufferOfBufferHandlerEmpty = function () use ($getProperty, $bufferHandler): void {
             self::assertEmpty($getProperty($bufferHandler, 'buffer'));
         };
-        $assertBuffersEmpty = function () use ($assertBufferOfBufferHandlerEmpty, $getProperty, $fingersCrossedHandler) {
+        $assertBuffersEmpty = function () use ($assertBufferOfBufferHandlerEmpty, $getProperty, $fingersCrossedHandler): void {
             $assertBufferOfBufferHandlerEmpty();
             self::assertEmpty($getProperty($fingersCrossedHandler, 'buffer'));
         };
@@ -1044,7 +1044,7 @@ class LoggerTest extends MonologTestCase
 
         $fibers = [];
         for ($i = 0; $i < 10; $i++) {
-            $fiber = new \Fiber(static function () use ($logger) {
+            $fiber = new \Fiber(static function () use ($logger): void {
                 $logger->info('test');
             });
 
@@ -1069,7 +1069,7 @@ class LoggerTest extends MonologTestCase
         $logger->pushHandler($loggingHandler);
         $logger->pushHandler($testHandler);
 
-        $fiber = new \Fiber(static function () use ($logger) {
+        $fiber = new \Fiber(static function () use ($logger): void {
             $logger->info('test');
         });
 

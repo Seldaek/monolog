@@ -41,7 +41,7 @@ class SymfonyMailerHandlerTest extends \Monolog\Test\MonologTestCase
         $this->mailer->expects($this->never())
             ->method('send');
 
-        $callback = function () {
+        $callback = function (): void {
             throw new \RuntimeException('Email creation callback should not have been called in this test');
         };
         $handler = new SymfonyMailerHandler($this->mailer, $callback);

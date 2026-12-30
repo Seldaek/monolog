@@ -262,6 +262,33 @@ class GelfMessageFormatterTest extends MonologTestCase
         $this->assertIsString($messageString);
     }
 
+    /**
+     * @covers Monolog\Formatter\GelfMessageFormatter::format
+     */
+    public function testFormatWithInvalidUtf8()
+    {
+        $formatter = new GelfMessageFormatter('localhost');
+        $record = $this->getRecord(
+            Level::Error,
+            "caf\xe9",
+            context: ['file' => "caf\xe9.txt", 'nested' => ["caf\xe9"], 'exception' => ['file' => "/caf\xe9.php:3"]],
+            channel: "ch\xe9",
+            extra: ['name' => "caf\xe9 ".str_repeat('a', 32766)],
+        );
+
+        $message = $formatter->format($record)->toArray();
+
+        // gelf-php 2 encodes the message with JSON_THROW_ON_ERROR
+        $this->assertJson(json_encode($message, JSON_THROW_ON_ERROR));
+        $this->assertSame("caf\u{fffd}", $message['short_message']);
+        $this->assertSame("ch\u{fffd}", $message['_facility']);
+        $this->assertSame("caf\u{fffd}.txt", $message['_ctxt_file']);
+        $this->assertSame("[\"caf\u{fffd}\"]", $message['_ctxt_nested']);
+        $this->assertSame("/caf\u{fffd}.php", $message['_file']);
+        $this->assertSame("caf\u{fffd} aaa", substr($message['_name'], 0, 10));
+        $this->assertSame(32766, \strlen($message['_name']));
+    }
+
     private function isLegacy()
     {
         return interface_exists('\Gelf\IMessagePublisher');

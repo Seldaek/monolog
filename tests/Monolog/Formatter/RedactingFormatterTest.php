@@ -846,6 +846,187 @@ class RedactingFormatterTest extends MonologTestCase
         $this->assertSame('pw: [REDACTED]', $output);
     }
 
+    public function testDoesNotMaskPlainExceptionWithDeeplyNestedPublicPropertyForNormalizingFormatters()
+    {
+        $exception = new class('Payment gateway refused the request') extends \RuntimeException {
+            /** @var array<mixed> */
+            public array $response = [];
+        };
+        $exception->response = $this->nestArray(['leaf' => 1], 10);
+
+        foreach ([new LineFormatter(), new JsonFormatter(), new NormalizerFormatter()] as $inner) {
+            $output = (new RedactingFormatter($inner))->format($this->getRecord(
+                message: 'Checkout failed',
+                context: ['exception' => $exception],
+            ));
+
+            $serialized = \is_string($output) ? $output : json_encode($output, JSON_THROW_ON_ERROR);
+            $this->assertStringContainsString('Payment gateway refused the request', $serialized);
+            $this->assertStringNotContainsString('[REDACTED]', $serialized);
+        }
+    }
+
+    public function testStillMasksExceptionWithDeeplyNestedPublicPropertyForUnsafeAndCustomFormatters()
+    {
+        $exception = new class('Payment gateway refused the request') extends \RuntimeException {
+            /** @var array<mixed> */
+            public array $response = [];
+        };
+        $exception->response = $this->nestArray(['password' => 'deep-exception-secret'], 10);
+
+        $customNormalizer = new class extends NormalizerFormatter {
+            protected function normalizeException(\Throwable $e, int $depth = 0): array
+            {
+                return array_merge(parent::normalizeException($e, $depth), ['props' => get_object_vars($e)]);
+            }
+        };
+
+        foreach ([new FluentdFormatter(), new WildfireFormatter(), $customNormalizer] as $inner) {
+            $output = (new RedactingFormatter($inner))->format($this->getRecord(
+                message: 'Checkout failed',
+                context: ['exception' => $exception],
+            ));
+
+            $serialized = \is_string($output) ? $output : json_encode($output, JSON_THROW_ON_ERROR);
+            $this->assertStringNotContainsString('deep-exception-secret', $serialized, $inner::class);
+            $this->assertStringContainsString('[REDACTED]', $serialized, $inner::class);
+        }
+    }
+
+    public function testStillMasksObjectWrappingExceptionWithDeeplyNestedPublicProperty()
+    {
+        $exception = new class('Wrapped error') extends \RuntimeException {
+            /** @var array<mixed> */
+            public array $response = [];
+        };
+        $exception->response = $this->nestArray(['password' => 'wrapped-exception-secret'], 10);
+
+        $wrapper = new \stdClass();
+        $wrapper->error = $exception;
+
+        foreach ([new LineFormatter(), new JsonFormatter()] as $inner) {
+            $output = (new RedactingFormatter($inner))->format($this->getRecord(
+                context: ['exception' => $exception, 'wrapper' => $wrapper],
+            ));
+
+            $this->assertIsString($output);
+            $this->assertStringContainsString('Wrapped error', $output);
+            $this->assertStringNotContainsString('wrapped-exception-secret', $output);
+            $this->assertStringContainsString('[REDACTED]', $output);
+        }
+    }
+
+    public function testStillMasksSoapFaultWithDeeplyNestedDetail()
+    {
+        if (!class_exists(\SoapFault::class)) {
+            $this->markTestSkipped('ext-soap is not installed');
+        }
+
+        $nested = (object) ['password' => 'soap-detail-secret'];
+        for ($i = 0; $i < 10; $i++) {
+            $nested = (object) ['l'.$i => $nested];
+        }
+
+        $fault = new \SoapFault('Server', 'SOAP error', null, $nested);
+
+        foreach ([new LineFormatter(), new JsonFormatter()] as $inner) {
+            $output = (new RedactingFormatter($inner))->format($this->getRecord(
+                context: ['exception' => $fault],
+            ));
+
+            $this->assertIsString($output);
+            $this->assertStringNotContainsString('soap-detail-secret', $output);
+            $this->assertStringContainsString('[REDACTED]', $output);
+        }
+    }
+
+    public function testHandlesJsonSerializableExceptionAcrossJsonAndLineFormatters()
+    {
+        $deepPayload = $this->nestArray(['password' => 'json-exception-secret'], 10);
+        $deepJsonException = new class('JSON error', $deepPayload) extends \RuntimeException implements \JsonSerializable {
+            /** @param array<mixed> $payload */
+            public function __construct(string $message, private readonly array $payload)
+            {
+                parent::__construct($message);
+            }
+
+            public function jsonSerialize(): mixed
+            {
+                return $this->payload;
+            }
+        };
+
+        $jsonOutput = (new RedactingFormatter(new JsonFormatter()))->format($this->getRecord(
+            context: ['exception' => $deepJsonException],
+        ));
+        $this->assertIsString($jsonOutput);
+        $this->assertStringNotContainsString('json-exception-secret', $jsonOutput);
+        $this->assertStringContainsString('[REDACTED]', $jsonOutput);
+
+        // LineFormatter does not call jsonSerialize() on Throwables
+        $lineOutput = (new RedactingFormatter(new LineFormatter()))->format($this->getRecord(
+            context: ['exception' => $deepJsonException],
+        ));
+        $this->assertIsString($lineOutput);
+        $this->assertStringContainsString('JSON error', $lineOutput);
+        $this->assertStringNotContainsString('[REDACTED]', $lineOutput);
+    }
+
+    public function testStillMasksOuterExceptionWithDeepPropertyWhenPreviousIsSoapFaultWithDetail()
+    {
+        if (!class_exists(\SoapFault::class)) {
+            $this->markTestSkipped('ext-soap is not installed');
+        }
+
+        $previous = new \SoapFault('Server', 'SOAP error', null, ['password' => 'soap-quoted-"secret"']);
+        $outer = new class('Outer failure', 0, $previous) extends \RuntimeException {
+            /** @var array<mixed> */
+            public array $response = [];
+        };
+        $outer->response = $this->nestArray(['leaf' => 1], 10);
+
+        foreach ([new LineFormatter(), new JsonFormatter()] as $inner) {
+            $output = (new RedactingFormatter($inner))->format($this->getRecord(
+                context: ['exception' => $outer],
+            ));
+
+            $this->assertIsString($output);
+            $this->assertStringNotContainsString('soap-quoted', $output);
+            $this->assertStringContainsString('[REDACTED]', $output);
+        }
+    }
+
+    public function testStillSweepsShallowSecretFromExceptionMessageWhenAnotherPublicPropertyIsDeep()
+    {
+        $exception = new class('Failed with token tok-secret-99999') extends \RuntimeException {
+            public string $token = 'tok-secret-99999';
+            /** @var array<mixed> */
+            public array $response = [];
+        };
+        $exception->response = $this->nestArray(['leaf' => 1], 10);
+
+        $output = (new RedactingFormatter(new LineFormatter()))->format($this->getRecord(
+            context: ['exception' => $exception],
+        ));
+
+        $this->assertIsString($output);
+        $this->assertStringContainsString('Failed with token [REDACTED]', $output);
+        $this->assertStringNotContainsString('tok-secret-99999', $output);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function nestArray(mixed $leaf, int $levels): array
+    {
+        $data = ['leaf' => $leaf];
+        for ($i = 0; $i < $levels; $i++) {
+            $data = ['l'.$i => $data];
+        }
+
+        return $data;
+    }
+
     public function testGetWrappedFormatter()
     {
         $inner = new LineFormatter();

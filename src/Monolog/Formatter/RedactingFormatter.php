@@ -45,7 +45,9 @@ use Monolog\Utils;
  * wrapped NormalizerFormatter normalizes (9 levels for other formatters), and arrays or
  * objects nested deeper are replaced by the mask as a whole, as the sensitive keys within
  * them cannot be looked for. As formatters render objects in full, an object which itself
- * nests deeper than that (and at least 9 levels) is masked as a whole too.
+ * nests deeper than that (and at least 9 levels) is masked as a whole too, except for plain
+ * Throwable instances formatted directly by NormalizerFormatter, LineFormatter, or
+ * JsonFormatter, which do not serialize arbitrary public exception properties.
  *
  * Only string and array output can be swept, so wrapping a formatter which returns
  * objects (e.g. the ElasticaFormatter) leaves you with the key masking alone.
@@ -219,7 +221,7 @@ final class RedactingFormatter implements WrappingFormatterInterface
                 // too deep to look for sensitive keys in (or self-referencing), and a formatter which
                 // does not normalize would output it as is, so fail closed
                 $data[$key] = $this->mask;
-            } elseif (\is_object($value) && isset($this->truncatedObjects[spl_object_id($value)])) {
+            } elseif (\is_object($value) && isset($this->truncatedObjects[spl_object_id($value)]) && !$this->isPlainFormattedException($value)) {
                 // formatters render objects in full, and those cannot be modified, so fail closed
                 $data[$key] = $this->mask;
             } elseif (\is_array($value)) {
@@ -228,6 +230,56 @@ final class RedactingFormatter implements WrappingFormatterInterface
         }
 
         return $data;
+    }
+
+    /**
+     * Stock NormalizerFormatter, LineFormatter, and JsonFormatter only render standard
+     * exception metadata (class, message, code, file, line, trace, previous), not arbitrary
+     * public properties. SoapFault::$detail and JsonSerializable::jsonSerialize() are still
+     * rendered in full, so exceptions (or chains) using them stay fail-closed.
+     */
+    private function isPlainFormattedException(object $value): bool
+    {
+        if (!$value instanceof \Throwable) {
+            return false;
+        }
+
+        $formatter = $this->formatter;
+        while ($formatter instanceof self) {
+            $formatter = $formatter->formatter;
+        }
+
+        if (!\in_array($formatter::class, [NormalizerFormatter::class, LineFormatter::class, JsonFormatter::class], true)) {
+            return false;
+        }
+
+        $isLine = $formatter instanceof LineFormatter;
+        $maxDepth = $formatter->getMaxNormalizeDepth();
+        $seen = [];
+        $chainDepth = 0;
+        $current = $value;
+        while ($current instanceof \Throwable) {
+            if ($chainDepth > $maxDepth) {
+                break;
+            }
+            $id = spl_object_id($current);
+            if (isset($seen[$id])) {
+                break;
+            }
+            $seen[$id] = true;
+            $chainDepth++;
+
+            if ($current instanceof \SoapFault && isset($current->detail)) {
+                return false;
+            }
+            if (!$isLine && $current instanceof \JsonSerializable) {
+                return false;
+            }
+
+            $current = $current->getPrevious();
+        }
+
+        return true;
     }
 
     /**

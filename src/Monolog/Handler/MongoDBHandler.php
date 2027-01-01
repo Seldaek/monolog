@@ -41,6 +41,9 @@ class MongoDBHandler extends AbstractProcessingHandler
 
     private string|null $namespace = null;
 
+    /** Collects the documents of the batch being handled, null outside of handleBatch() */
+    private BulkWrite|null $batch = null;
+
     /**
      * Constructor.
      *
@@ -60,8 +63,38 @@ class MongoDBHandler extends AbstractProcessingHandler
         parent::__construct($level, $bubble);
     }
 
+    /**
+     * @inheritDoc
+     */
+    public function handleBatch(array $records): void
+    {
+        // unordered, so that a record the server rejects does not stop the ones after it
+        $batch = $this->batch = new BulkWrite(['ordered' => false]);
+
+        try {
+            parent::handleBatch($records);
+        } finally {
+            $this->batch = null;
+
+            // also done if a record failed, as the ones before it must not be lost
+            if (\count($batch) > 0) {
+                if (null !== $this->namespace) {
+                    $this->manager->executeBulkWrite($this->namespace, $batch);
+                } else {
+                    $this->collection->getManager()->executeBulkWrite($this->collection->getNamespace(), $batch);
+                }
+            }
+        }
+    }
+
     protected function write(LogRecord $record): void
     {
+        if (null !== $this->batch) {
+            $this->batch->insert($record->formatted);
+
+            return;
+        }
+
         if (isset($this->collection)) {
             $this->collection->insertOne($record->formatted);
         }

@@ -603,8 +603,10 @@
     <MixedArgument>
       <code><![CDATA[$record->formatted]]></code>
       <code><![CDATA[$record->formatted]]></code>
+      <code><![CDATA[$record->formatted]]></code>
     </MixedArgument>
     <PossiblyUndefinedMethod>
+      <code><![CDATA[executeBulkWrite]]></code>
       <code><![CDATA[executeBulkWrite]]></code>
     </PossiblyUndefinedMethod>
     <PropertyNotSetInConstructor>
@@ -619,6 +621,7 @@
       <code><![CDATA[isset($this->manager, $this->namespace)]]></code>
     </RedundantPropertyInitializationCheck>
     <TaintedNosql>
+      <code><![CDATA[$record->formatted]]></code>
       <code><![CDATA[$record->formatted]]></code>
     </TaintedNosql>
   </file>

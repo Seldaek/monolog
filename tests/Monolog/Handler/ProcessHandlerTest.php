@@ -11,6 +11,7 @@
 
 namespace Monolog\Handler;
 
+use Monolog\Formatter\LineFormatter;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -172,6 +173,41 @@ class ProcessHandlerTest extends \Monolog\Test\MonologTestCase
         $this->expectException(\UnexpectedValueException::class);
         /** @var ProcessHandler $handler */
         $handler->handle($this->getRecord(Level::Warning, 'some test stuff'));
+    }
+
+    /**
+     * @covers Monolog\Handler\ProcessHandler::writeProcessInput
+     * @covers Monolog\Handler\ProcessHandler::drainOutput
+     */
+    public function testWritesRecordsLargerThanThePipeBuffersInFull()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'monolog');
+        // tee also copies its input to STDOUT, which has to be read or it stops reading
+        $handler = new ProcessHandler('tee '.escapeshellarg($file));
+        $handler->setFormatter(new LineFormatter('%message%'));
+
+        try {
+            $handler->handle($this->getRecord(Level::Warning, str_repeat('a', 500000)));
+            $handler->handle($this->getRecord(Level::Warning, 'end'));
+            $handler->close();
+
+            $this->assertSame(500003, \strlen((string) file_get_contents($file)));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    /**
+     * @covers Monolog\Handler\ProcessHandler::writeProcessInput
+     */
+    public function testWritingToProcessNotReadingItsInputThrows()
+    {
+        $handler = new ProcessHandler('php -r "sleep(1);"', timeout: 0.1);
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('Timed out writing to process');
+
+        $handler->handle($this->getRecord(Level::Warning, str_repeat('a', 500000)));
     }
 
     /**

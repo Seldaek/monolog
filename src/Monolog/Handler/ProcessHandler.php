@@ -46,6 +46,11 @@ class ProcessHandler extends AbstractProcessingHandler
     private float $timeout;
 
     /**
+     * STDERR output read while writing, not reported yet
+     */
+    private string $pendingErrors = '';
+
+    /**
      * @var array<int, list<string>>
      */
     protected const DESCRIPTOR_SPEC = [
@@ -58,7 +63,7 @@ class ProcessHandler extends AbstractProcessingHandler
      * @param  string                    $command Command for the process to start. Absolute paths are recommended,
      *                                            especially if you do not use the $cwd parameter.
      * @param  string|null               $cwd     "Current working directory" (CWD) for the process to be executed in.
-     * @param  float                     $timeout The maximum timeout (in seconds) for the stream_select() function.
+     * @param  float                     $timeout The maximum timeout (in seconds) for the stream_select() function, also when writing a record.
      * @throws \InvalidArgumentException
      */
     public function __construct(string $command, int|string|Level $level = Level::Debug, bool $bubble = true, ?string $cwd = null, float $timeout = 1.0)
@@ -162,17 +167,62 @@ class ProcessHandler extends AbstractProcessingHandler
      */
     protected function readProcessErrors(): string
     {
-        return (string) stream_get_contents($this->pipes[2]);
+        $errors = $this->pendingErrors . stream_get_contents($this->pipes[2]);
+        $this->pendingErrors = '';
+
+        return $errors;
     }
 
     /**
      * Writes to the input stream of the opened process.
      *
-     * @codeCoverageIgnore
+     * @throws \UnexpectedValueException if the process stops accepting input for longer than the timeout
      */
     protected function writeProcessInput(string $string): void
     {
-        fwrite($this->pipes[0], $string);
+        $length = \strlen($string);
+        $written = 0;
+        $lastProgress = microtime(true);
+        $seconds = (int) $this->timeout;
+        $microseconds = (int) (($this->timeout - $seconds) * 1000000);
+
+        while ($written < $length) {
+            $read = array_filter([$this->pipes[1], $this->pipes[2]], static fn ($pipe) => !feof($pipe));
+            $write = [$this->pipes[0]];
+            $except = [];
+            if (false === @stream_select($read, $write, $except, $seconds, $microseconds)) {
+                // a signal interrupts stream_select(), try again until the timeout is reached
+                if (microtime(true) - $lastProgress < $this->timeout) {
+                    continue;
+                }
+                throw new \UnexpectedValueException('Something went wrong while selecting a stream.');
+            }
+
+            // the process stops reading its STDIN once its output pipes are full
+            $this->drainOutput();
+
+            $result = \count($write) > 0 ? fwrite($this->pipes[0], substr($string, $written)) : 0;
+            if (false === $result) {
+                break;
+            }
+
+            if ($result > 0) {
+                $written += $result;
+                $lastProgress = microtime(true);
+            } elseif (microtime(true) - $lastProgress >= $this->timeout) {
+                throw new \UnexpectedValueException(\sprintf('Timed out writing to process "%s", wrote %d of %d bytes', $this->command, $written, $length));
+            }
+        }
+    }
+
+    /**
+     * Discards what the process wrote to STDOUT and keeps what it wrote to STDERR
+     */
+    private function drainOutput(): void
+    {
+        // a bounded read, so that a process writing endlessly cannot keep us here
+        fread($this->pipes[1], 65536);
+        $this->pendingErrors .= stream_get_contents($this->pipes[2]);
     }
 
     /**
@@ -186,6 +236,7 @@ class ProcessHandler extends AbstractProcessingHandler
             }
             proc_close($this->process);
             $this->process = null;
+            $this->pendingErrors = '';
         }
     }
 }
